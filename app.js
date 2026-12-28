@@ -815,6 +815,7 @@ const KEY_LIST = [
   { id:'k4', n:'غرفة السيرفر' },
   { id:'k5', n:'المكتب الإداري' }
 ];
+function hasKey(id){ return !!(S.keyLog && S.keyLog.out && S.keyLog.out[id]); }
 function openKeys(){
   if(!S.keyLog) S.keyLog = { out:{}, log:[] };
   const kl = S.keyLog;
@@ -853,7 +854,13 @@ function doInteract(){
   if(!World.ready || !World.ok){ return; }
   const z = World.nearestZone();
   if(!z){ toast('مفيش حاجة قريبة منك', 'info', 1400); return; }
-  if(z.id === 'cam'){ stopSpeak(); go('cctv'); return; }
+  if(z.id === 'cam'){
+    if(!hasKey('k2')){
+      toast('باب غرفة المراقبة مقفول — استلم مفتاح غرفة المراقبة من خزانة المفاتيح', 'bad', 2600);
+      return;
+    }
+    stopSpeak(); go('cctv'); return;
+  }
   if(z.id === 'keys'){ openKeys(); return; }
   if(z.id === 'gate'){
     if(World._visitorGateCb){
@@ -961,7 +968,10 @@ function paintActions(){
     $('#next-v').onclick = () => startVisitors(); return; }
   const done = v.resolved;
   const camBtn = (v.cam && !v.cam.checked)
-    ? `<button class="btn blue sm wide cam-need" data-act="cam">📷 شوف كاميرا ${esc(v.cam.zone)} (لازم)</button>` : '';
+    ? (hasKey('k2')
+        ? `<button class="btn blue sm wide cam-need" data-act="cam">📷 شوف كاميرا ${esc(v.cam.zone)} (لازم)</button>`
+        : `<button class="btn ghost sm wide cam-need" data-act="needkey">🔒 محتاج مفتاح غرفة المراقبة</button>`)
+    : '';
   box.innerHTML = camBtn + `
     <button class="btn ghost sm" data-act="askId" ${done?'disabled':''}>🪪 البطاقة</button>
     <button class="btn ghost sm" data-act="askAppt" ${done?'disabled':''}>📅 الموعد</button>
@@ -985,7 +995,11 @@ function paintActions(){
 function act(action){
   const v = DESK.v;
   if(!v || v.resolved) return;
-  if(action === 'cam'){ stopSpeak(); go('cctv'); return; }
+  if(action === 'cam'){
+    if(!hasKey('k2')){ toast('استلم مفتاح غرفة المراقبة من خزانة المفاتيح الأول', 'bad', 2400); return; }
+    stopSpeak(); go('cctv'); return;
+  }
+  if(action === 'needkey'){ toast('المفتاح في خزانة المفاتيح على الحيطة الشمال', 'info', 2400); return; }
   if(['allow','refuse','temp','call','escalate'].includes(action)){ decide(action); return; }
   if(v.asked[action.replace('ask','').toLowerCase()]) { /* ممكن يتسأل تاني */ }
   let text = '', kind = 'them';
