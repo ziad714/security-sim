@@ -162,6 +162,49 @@ const World = {
     const sign = new THREE.Mesh(new THREE.BoxGeometry(.06,.28,.9), signMat);
     sign.position.set(4.8, 2.62, 1.7); S.add(sign);
 
+    // ===== شباك على الحيطة الشمال (بيبان فيه الوقت) =====
+    const winFrameMat = new THREE.MeshStandardMaterial({ color:0x2a3644, roughness:.5, metalness:.5 });
+    const winGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 1.0),
+      new THREE.MeshBasicMaterial({ color:0x8fb8e0 }));
+    winGlow.name='windowPane'; winGlow.position.set(-4.88, 1.92, -0.9); winGlow.rotation.y = Math.PI/2; S.add(winGlow);
+    this.skyPanel = winGlow;
+    [[-0.9-1.55],[ -0.9+1.55]].forEach(([z]) => {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(.08, 1.2, .09), winFrameMat);
+      bar.position.set(-4.86, 1.92, z); S.add(bar);
+    });
+    [1.92-0.6, 1.92+0.6].forEach(y => {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(.08, .08, 3.2), winFrameMat);
+      bar.position.set(-4.86, y, -0.9); S.add(bar);
+    });
+
+    // ===== خزانة المفاتيح (على الحيطة الشمال) =====
+    const cabMat = new THREE.MeshStandardMaterial({ color:0x3d4a5c, roughness:.45, metalness:.65 });
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(.13, .82, .62), cabMat);
+    cab.name='keycab'; cab.position.set(-4.8, 1.42, .95); S.add(cab);
+    const cabDoor = new THREE.Mesh(new THREE.BoxGeometry(.02, .72, .52),
+      new THREE.MeshStandardMaterial({ color:0x4b5b70, roughness:.35, metalness:.7 }));
+    cabDoor.position.set(-4.73, 1.42, .95); S.add(cabDoor);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(.03,.09,.03),
+      new THREE.MeshStandardMaterial({ color:0xd9c37a, metalness:.9, roughness:.25 }));
+    handle.position.set(-4.71, 1.42, 1.16); S.add(handle);
+    const hookMat = new THREE.MeshStandardMaterial({ color:0xd9c37a, metalness:.85, roughness:.3 });
+    for(let i=0;i<5;i++){
+      const hk = new THREE.Mesh(new THREE.BoxGeometry(.03,.05,.015), hookMat);
+      hk.position.set(-4.72, 1.68 - i*0.11, 1.02); S.add(hk);
+      const ky = new THREE.Mesh(new THREE.BoxGeometry(.015,.09,.045), hookMat);
+      ky.position.set(-4.72, 1.62 - i*0.11, 1.02); S.add(ky);
+    }
+    const keyLblC = document.createElement('canvas'); keyLblC.width = 256; keyLblC.height = 64;
+    const kctx = keyLblC.getContext('2d');
+    kctx.fillStyle = '#f5b942'; kctx.font = 'bold 40px sans-serif'; kctx.textAlign = 'center';
+    kctx.fillText('المفاتيح', 128, 46);
+    const keyLbl = new THREE.Mesh(new THREE.PlaneGeometry(.5,.125),
+      new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(keyLblC), transparent:true }));
+    keyLbl.name='keylbl'; keyLbl.position.set(-4.72, 1.88, .95); keyLbl.rotation.y = Math.PI/2; S.add(keyLbl);
+
+    const mull = new THREE.Mesh(new THREE.BoxGeometry(.07, 1.1, .07), winFrameMat);
+    mull.position.set(-4.86, 1.92, -0.9); S.add(mull);
+
     // ===== كوريدور المدخل (يمين) =====
     const corrMat = new THREE.MeshStandardMaterial({ color:0x2f3d4a, roughness:.85 });
     const corrFloor = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.2), floorMat.clone());
@@ -226,13 +269,55 @@ const World = {
     this.emblemCanvas.width = 512; this.emblemCanvas.height = 256;
     this.emblemTex = new THREE.CanvasTexture(this.emblemCanvas);
     const em = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.1), new THREE.MeshBasicMaterial({ map:this.emblemTex, transparent:true }));
-    em.position.set(-4.88, 2.25, -1.2); em.rotation.y = Math.PI/2; S.add(em);
+    em.name='emblem'; em.position.set(4.87, 2.2, -2.7); em.rotation.y = -Math.PI/2; S.add(em);
+  },
+
+  /* ===== وقت النهار والليل ===== */
+  setTimeOfDay(mins){
+    if(!this.hemi) return;
+    const h = (((mins||480) / 60) % 24 + 24) % 24;
+    // [ساعة, لون الجو, شدة الشمس, شدة السما, شدة الشرائح, لون الشمس]
+    const keys = [
+      { h:0,  bg:0x05080e, sun:0.15, hemi:0.9,  panel:2.6, sc:0x9db4ff, sky:0x0b1424 },
+      { h:5,  bg:0x080e18, sun:0.25, hemi:1.1,  panel:2.4, sc:0xb9c6ff, sky:0x2a3350 },
+      { h:7,  bg:0x2a1e1a, sun:1.30, hemi:1.8,  panel:1.2, sc:0xffcf9a, sky:0xf0a86a },
+      { h:9,  bg:0x1b2c40, sun:2.10, hemi:2.4,  panel:0.5, sc:0xfff2d0, sky:0x9ccaf0 },
+      { h:13, bg:0x1d3350, sun:2.40, hemi:2.6,  panel:0.4, sc:0xffffff, sky:0xbfe0ff },
+      { h:17, bg:0x2a2438, sun:1.40, hemi:2.0,  panel:1.1, sc:0xffb877, sky:0xe98f5a },
+      { h:19, bg:0x141b2c, sun:0.55, hemi:1.5,  panel:2.0, sc:0xc9d4ff, sky:0x3a3a6a },
+      { h:21, bg:0x080e18, sun:0.20, hemi:1.1,  panel:2.5, sc:0x9db4ff, sky:0x0e1830 },
+      { h:24, bg:0x05080e, sun:0.15, hemi:0.9,  panel:2.6, sc:0x9db4ff, sky:0x0b1424 }
+    ];
+    let a = keys[0], b = keys[keys.length-1];
+    for(let i=0;i<keys.length-1;i++){
+      if(h >= keys[i].h && h <= keys[i+1].h){ a = keys[i]; b = keys[i+1]; break; }
+    }
+    const k = (b.h === a.h) ? 0 : (h - a.h) / (b.h - a.h);
+    const mix = (x,y) => x + (y-x)*k;
+    const ca = new THREE.Color(a.bg), cb = new THREE.Color(b.bg);
+    ca.lerp(cb, k);
+    this.scene.background = ca;
+    if(this.scene.fog) this.scene.fog.color = ca.clone();
+    this.sun.intensity = mix(a.sun, b.sun);
+    this.sun.color.lerpColors(new THREE.Color(a.sc), new THREE.Color(b.sc), k);
+    this.hemi.intensity = mix(a.hemi, b.hemi);
+    this.panelMat.emissiveIntensity = mix(a.panel, b.panel);
+    if(this.skyPanel){
+      this.skyPanel.material.color.lerpColors(new THREE.Color(a.sky||0x8fb8e0), new THREE.Color(b.sky||0x8fb8e0), k);
+    }
+    const night = (h < 6.5 || h > 18.5);
+    if(this.p1) this.p1.intensity = night ? 18 : 12;
+    if(this.p2) this.p2.intensity = night ? 16 : 10;
+    if(this.wallLight) this.wallLight.intensity = night ? 26 : 18;
+    this._tod = h;
   },
 
   addLights(){
     const S = this.scene;
-    S.add(new THREE.HemisphereLight(0xbfd8ff, 0x33404f, 2.3));
+    this.hemi = new THREE.HemisphereLight(0xbfd8ff, 0x33404f, 2.3);
+    S.add(this.hemi);
     const d = new THREE.DirectionalLight(0xfff2d0, 2.0);
+    this.sun = d;
     d.position.set(2.5, 6, 3);
     d.castShadow = true;
     d.shadow.mapSize.set(1024,1024);
@@ -244,6 +329,7 @@ const World = {
 
     // شرائح إضاءة في السقف
     const panelMat = new THREE.MeshStandardMaterial({ color:0xfff6e0, emissive:0xfff2cf, emissiveIntensity:2.2 });
+    this.panelMat = panelMat;
     [[-2.2,0.6],[2.2,0.6],[0,-2.6]].forEach(([x,z]) => {
       const pnl = new THREE.Mesh(new THREE.BoxGeometry(1.5,.06,.4), panelMat);
       pnl.position.set(x, 2.96, z); S.add(pnl);
@@ -251,11 +337,13 @@ const World = {
 
     const p1 = new THREE.PointLight(0xffe2b0, 16, 11, 2); p1.position.set(-1.8, 2.7, 1.4); S.add(p1);
     const p2 = new THREE.PointLight(0xcfe6ff, 14, 11, 2); p2.position.set(2.0, 2.7, -1.2); S.add(p2);
+    this.p1 = p1; this.p2 = p2;
     this.accentLight = new THREE.PointLight(0xf5b942, 10, 7, 2);
     this.accentLight.position.set(0, 1.6, -3.6); S.add(this.accentLight);
     // إضاءة على حيطة الشاشات
     const wallLight = new THREE.PointLight(0x9ecbff, 22, 8, 2);
     wallLight.position.set(0, 2.35, -3.1); S.add(wallLight);
+    this.wallLight = wallLight;
     const fill = new THREE.DirectionalLight(0xdfeaff, 0.5);
     fill.position.set(-3, 3, 3); S.add(fill);
   },
@@ -290,8 +378,8 @@ const World = {
     P.push(this.addProp('chair',    { x:1.5, z:-3.3, height:.9, ry:-2.9 }));
     P.push(this.addProp('sofa',     { x:-4.3, z:-1.2, width:1.9, ry:Math.PI/2 }));
     P.push(this.addProp('lamp',     { x:-3.55, z:-2.55, height:1.6, ry:0 }));
-    P.push(this.addProp('shelf',    { x:-4.35, z:1.6, height:1.8, ry:Math.PI/2 }));
-    P.push(this.addProp('plant',    { x:-4.3, z:0.5, height:1.1, ry:.4 }));
+    P.push(this.addProp('shelf',    { x:-4.35, z:2.7, height:1.8, ry:Math.PI/2 }));
+    P.push(this.addProp('plant',    { x:-4.25, z:0.12, height:1.0, ry:.4 }));
     P.push(this.addProp('plant2',   { x:3.6, z:-4.0, height:1.0, ry:-.6 }));
     P.push(this.addProp('rack',     { x:3.7, z:-2.4, height:1.7, ry:-Math.PI/2 }));
     P.push(this.addProp('box',      { x:-3.85, z:-3.95, height:.42, ry:.3 }));
@@ -534,7 +622,8 @@ const World = {
   zones(){ return [
     { id:'desk', x:0.35, z:-1.35, r:1.9, label:'مكتب الأمن' },
     { id:'gate', x:7.9, z:1.7, r:1.7, label:'البوابة' },
-    { id:'cam',  x:-3.3, z:-3.5, r:1.7, label:'غرفة المراقبة' }
+    { id:'cam',  x:-3.3, z:-3.5, r:1.7, label:'غرفة المراقبة' },
+    { id:'keys', x:-4.0, z:0.95, r:1.5, label:'خزانة المفاتيح' }
   ];},
   nearestZone(){
     const g = this.guard; if(!g) return null;
