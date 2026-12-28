@@ -1,0 +1,767 @@
+/* ===== عالم 3D لمكتب الأمن — three.js + موديلات Kenney (CC0) ===== */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+
+const A = 'assets/';
+const FILES = {
+  desk:'desk.glb', chairDesk:'chairDesk.glb', screen:'computerScreen.glb',
+  keyboard:'computerKeyboard.glb', mouse:'computerMouse.glb', doorway:'doorway.glb',
+  plant:'plantSmall2.glb', plant2:'pottedPlant.glb', lamp:'lampRoundFloor.glb',
+  ceilingLamp:'lampSquareCeiling.glb', sofa:'loungeSofa.glb', rug:'rugDoormat.glb',
+  shelf:'bookcaseClosed.glb', sideTable:'sideTable.glb', tv:'televisionModern.glb',
+  box:'cardboardBoxClosed.glb', chair:'chair.glb', bench:'bench.glb', rack:'coatRackStanding.glb',
+  maleA:'character-male-a.glb', femaleA:'character-female-a.glb', maleD:'character-male-d.glb', worker:'character-worker.glb',
+  bank:'assets2/bank.glb',
+  char:'assets3/character-medium.glb', charIdle:'assets3/idle.glb', charWalk:'assets3/walk.glb'
+};
+
+const loader = new GLTFLoader();
+const cache = new Map();
+const report = { ok:[], failed:[], sizes:{} };
+
+function loadGLB(key){
+  if(cache.has(key)) return cache.get(key);
+  const f = FILES[key];
+  const url = f.indexOf('/') >= 0 ? f : A + f;
+  const p = new Promise((res, rej) => {
+    loader.load(url, g => { report.ok.push(key); res(g); }, undefined, err => { report.failed.push(key); rej(err); });
+  });
+  cache.set(key, p);
+  return p;
+}
+
+/* بديل بسيط لو الموديل فشل */
+function fallbackBox(w, h, d, color=0x2a3a4e){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshStandardMaterial({ color, roughness:.8 }));
+  m.position.y = h/2;
+  const g = new THREE.Group(); g.add(m); return g;
+}
+
+const size = obj => { const b = new THREE.Box3().setFromObject(obj); const s = new THREE.Vector3(); b.getSize(s); return s; };
+
+function norm(obj, target, axis='y'){
+  const s = size(obj);
+  const cur = s[axis];
+  if(cur > 0.0001 && target) obj.scale.multiplyScalar(target / cur);
+  return obj;
+}
+function ground(obj, y=0){
+  const b = new THREE.Box3().setFromObject(obj);
+  obj.position.y += (y - b.min.y);
+  return obj;
+}
+function shadows(obj, cast=true, receive=true){
+  obj.traverse(o => { if(o.isMesh){ o.castShadow = cast; o.receiveShadow = receive; o.frustumCulled = false; if(o.material) o.material.side = THREE.FrontSide; } });
+  return obj;
+}
+
+const World = {
+  ok:false, ready:false, report,
+  scene:null, camera:null, renderer:null, clock:null,
+  guard:null, guardMixer:null, visitor:null, visitorMixer:null,
+  visitorGroup:null, card:null, accent:0xf5b942,
+  camBase:new THREE.Vector3(0.55,2.35,4.15),
+  lookBase:new THREE.Vector3(-0.1,1.15,-2.4),
+  drag:{ x:0, y:0, tx:0, ty:0 },
+  input:{ x:0, y:0 }, thirdPerson:true, orbit:0, camYaw:0,
+  intro:null,
+  actions:{},
+
+  async init(canvas, company){
+    try{
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:false, powerPreference:'high-performance' });
+    }catch(e){ console.warn('WebGL مش متاح', e); this.ok=false; return false; }
+    const r = this.renderer;
+    r.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.08;
+    r.outputColorSpace = THREE.SRGBColorSpace;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x0c1420);
+    this.scene.fog = new THREE.Fog(0x0c1420, 12, 26);
+
+    this.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 60);
+    this.camera.position.copy(this.camBase);
+    this.camera.lookAt(this.lookBase);
+
+    this.clock = new THREE.Clock();
+    this.buildRoom();
+    this.addLights();
+    this.buildProps();
+    await this.buildCharacters();
+    this.setCompany(company);
+    this.bindDrag(canvas);
+    this.resize(canvas);
+    this.ok = true; this.ready = true;
+    this.loop();
+    return true;
+  },
+
+  resize(canvas){
+    const parent = canvas.parentElement;
+    const w = parent.clientWidth || 1, h = parent.clientHeight || 1;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    // في الوضع الطولي نوسّع الزاوية شوية
+    this.camera.fov = (h > w) ? 72 : 62;
+    this.camera.updateProjectionMatrix();
+  },
+
+  buildRoom(){
+    const S = this.scene;
+    const floorMat = new THREE.MeshStandardMaterial({ color:0x2b3a4d, roughness:.5, metalness:.2 });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 9), floorMat);
+    floor.rotation.x = -Math.PI/2; floor.receiveShadow = true;
+    S.add(floor);
+
+    const wallMat = new THREE.MeshStandardMaterial({ color:0x36444f, roughness:.9 });
+    const wallH = 3.0, wallT = .18;
+    const mkWall = (w,h,x,y,z,ry=0) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,wallT), wallMat);
+      m.position.set(x,y,z); m.rotation.y = ry; m.receiveShadow = true; m.castShadow = false; S.add(m); return m;
+    };
+    mkWall(10, wallH, 0, wallH/2, -4.4);            // خلفي
+    mkWall(9, wallH, -5, wallH/2, 0, Math.PI/2);    // شمال
+    mkWall(5.0, wallH, 5, wallH/2, -1.9, Math.PI/2);   // يمين (جزء خلفي)
+    mkWall(1.6, wallH, 5, wallH/2, 3.6, Math.PI/2);    // يمين (جزء أمامي) — الباب بينهم
+
+    // سقف
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(10,9), new THREE.MeshStandardMaterial({ color:0x1d2836, roughness:1 }));
+    ceil.rotation.x = Math.PI/2; ceil.position.y = wallH; S.add(ceil);
+
+    // أرضية رخام خطوط
+    const stripMat = new THREE.MeshStandardMaterial({ color:0x223044, roughness:.4, metalness:.3 });
+    for(let i=-4;i<=4;i++){
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(.04, 9), stripMat);
+      s.rotation.x = -Math.PI/2; s.position.set(i*1.0, .002, 0); S.add(s);
+    }
+
+    // شريط إضاءة على الحيطة الخلفية
+    const led = new THREE.Mesh(new THREE.BoxGeometry(8, .06, .06), new THREE.MeshStandardMaterial({ color:0xf5b942, emissive:0xf5b942, emissiveIntensity:2 }));
+    led.position.set(0, 2.55, -4.3); S.add(led);
+
+    // باب زجاجي على الحيطة اليمين (المدخل)
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.3),
+      new THREE.MeshPhysicalMaterial({ color:0x9fd0ff, transparent:true, opacity:.16, roughness:.05, metalness:0, transmission:.6 }));
+    glass.position.set(4.88, 1.2, 1.7); glass.rotation.y = -Math.PI/2; S.add(glass);
+    const frameMat = new THREE.MeshStandardMaterial({ color:0x33465c, roughness:.4, metalness:.6 });
+    [0.6, 2.8].forEach(z => {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(.12, 2.45, .09), frameMat);
+      f.position.set(4.86, 1.22, z); S.add(f);
+    });
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(.12,.1,2.3), frameMat);
+    topBar.position.set(4.86,2.44,1.7); S.add(topBar);
+    const split = new THREE.Mesh(new THREE.BoxGeometry(.1,2.4,.05), frameMat);
+    split.position.set(4.86,1.22,1.7); S.add(split);
+    // لافتة المدخل
+    const signMat = new THREE.MeshStandardMaterial({ color:0x18c07a, emissive:0x18c07a, emissiveIntensity:1.2 });
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(.06,.28,.9), signMat);
+    sign.position.set(4.8, 2.62, 1.7); S.add(sign);
+
+    // ===== كوريدور المدخل (يمين) =====
+    const corrMat = new THREE.MeshStandardMaterial({ color:0x2f3d4a, roughness:.85 });
+    const corrFloor = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.2), floorMat.clone());
+    corrFloor.rotation.x = -Math.PI/2; corrFloor.position.set(6.8, .001, 1.7); corrFloor.receiveShadow = true; S.add(corrFloor);
+    const corrCeil = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.2), new THREE.MeshStandardMaterial({ color:0x1d2836, roughness:1 }));
+    corrCeil.rotation.x = Math.PI/2; corrCeil.position.set(6.8, wallH, 1.7); S.add(corrCeil);
+    [0.6, 2.8].forEach(z => {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(3.6, wallH, .18), corrMat);
+      w.position.set(6.8, wallH/2, z); w.receiveShadow = true; S.add(w);
+    });
+    // حيطة نهاية الكوريدور + فتحة البوابة
+    [[6.8,1.0],[8.5,1.0]].forEach(()=>{});
+    const endA = new THREE.Mesh(new THREE.BoxGeometry(.18, wallH, 1.0), corrMat);
+    endA.position.set(8.6, wallH/2, 1.1); S.add(endA);
+    const endB = new THREE.Mesh(new THREE.BoxGeometry(.18, wallH, 1.0), corrMat);
+    endB.position.set(8.6, wallH/2, 2.3); S.add(endB);
+    const endTop = new THREE.Mesh(new THREE.BoxGeometry(.18, 1.1, 2.2), corrMat);
+    endTop.position.set(8.6, 2.45, 1.7); S.add(endTop);
+    // بوابة دوّارة عند المدخل
+    const gateMat = new THREE.MeshStandardMaterial({ color:0x8b98a6, roughness:.35, metalness:.8 });
+    [[8.45,1.15],[8.45,2.25]].forEach(([x,z]) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,1.05,10), gateMat);
+      post.position.set(x, .52, z); S.add(post);
+    });
+    for(let i=0;i<3;i++){
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.5), gateMat);
+      arm.position.set(8.45, 1.0, 1.7); arm.rotation.y = i*Math.PI/1.5; S.add(arm);
+    }
+    const gateLamp = new THREE.Mesh(new THREE.SphereGeometry(.06,10,10),
+      new THREE.MeshStandardMaterial({ color:0x18c07a, emissive:0x18c07a, emissiveIntensity:2 }));
+    gateLamp.position.set(8.4, 1.15, 1.7); S.add(gateLamp);
+    this.gateLamp = gateLamp;
+    const corrLight = new THREE.PointLight(0xfff0d8, 12, 8, 2);
+    corrLight.position.set(6.6, 2.7, 1.7); S.add(corrLight);
+    const corrPanel = new THREE.Mesh(new THREE.BoxGeometry(1.2,.05,.3),
+      new THREE.MeshStandardMaterial({ color:0xfff6e0, emissive:0xfff2cf, emissiveIntensity:2 }));
+    corrPanel.position.set(6.6, 2.96, 1.7); S.add(corrPanel);
+
+    // ===== باب غرفة المراقبة (الحيطة الخلفية) =====
+    const camDoor = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.1, .1),
+      new THREE.MeshStandardMaterial({ color:0x27333f, roughness:.6, metalness:.3 }));
+    camDoor.position.set(-3.3, 1.05, -4.3); S.add(camDoor);
+    const camFrame = new THREE.Mesh(new THREE.BoxGeometry(1.16, 2.24, .06),
+      new THREE.MeshStandardMaterial({ color:0x3c4c5c, roughness:.5, metalness:.5 }));
+    camFrame.position.set(-3.3, 1.08, -4.34); S.add(camFrame);
+    const camSign = document.createElement('canvas');
+    camSign.width = 256; camSign.height = 64;
+    const sg = camSign.getContext('2d');
+    sg.fillStyle = '#0f1720'; sg.fillRect(0,0,256,64);
+    sg.fillStyle = '#7dd3fc'; sg.font = 'bold 30px Tahoma'; sg.textAlign = 'center'; sg.direction = 'rtl';
+    sg.fillText('غرفة المراقبة', 128, 42);
+    const camSignTex = new THREE.CanvasTexture(camSign);
+    camSignTex.colorSpace = THREE.SRGBColorSpace;
+    const camSignMesh = new THREE.Mesh(new THREE.PlaneGeometry(.9,.24),
+      new THREE.MeshBasicMaterial({ map:camSignTex }));
+    camSignMesh.position.set(-3.3, 2.3, -4.24); S.add(camSignMesh);
+    this.camDoorLight = new THREE.PointLight(0x38bdf8, 6, 3, 2);
+    this.camDoorLight.position.set(-3.3, 2.0, -3.8); S.add(this.camDoorLight);
+
+    // شعار الشركة على الحيطة
+    this.emblemCanvas = document.createElement('canvas');
+    this.emblemCanvas.width = 512; this.emblemCanvas.height = 256;
+    this.emblemTex = new THREE.CanvasTexture(this.emblemCanvas);
+    const em = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.1), new THREE.MeshBasicMaterial({ map:this.emblemTex, transparent:true }));
+    em.position.set(-4.88, 2.25, -1.2); em.rotation.y = Math.PI/2; S.add(em);
+  },
+
+  addLights(){
+    const S = this.scene;
+    S.add(new THREE.HemisphereLight(0xbfd8ff, 0x33404f, 2.3));
+    const d = new THREE.DirectionalLight(0xfff2d0, 2.0);
+    d.position.set(2.5, 6, 3);
+    d.castShadow = true;
+    d.shadow.mapSize.set(1024,1024);
+    d.shadow.camera.near = .5; d.shadow.camera.far = 20;
+    d.shadow.camera.left = -6; d.shadow.camera.right = 6;
+    d.shadow.camera.top = 6; d.shadow.camera.bottom = -6;
+    d.shadow.bias = -0.0008;
+    S.add(d);
+
+    // شرائح إضاءة في السقف
+    const panelMat = new THREE.MeshStandardMaterial({ color:0xfff6e0, emissive:0xfff2cf, emissiveIntensity:2.2 });
+    [[-2.2,0.6],[2.2,0.6],[0,-2.6]].forEach(([x,z]) => {
+      const pnl = new THREE.Mesh(new THREE.BoxGeometry(1.5,.06,.4), panelMat);
+      pnl.position.set(x, 2.96, z); S.add(pnl);
+    });
+
+    const p1 = new THREE.PointLight(0xffe2b0, 16, 11, 2); p1.position.set(-1.8, 2.7, 1.4); S.add(p1);
+    const p2 = new THREE.PointLight(0xcfe6ff, 14, 11, 2); p2.position.set(2.0, 2.7, -1.2); S.add(p2);
+    this.accentLight = new THREE.PointLight(0xf5b942, 10, 7, 2);
+    this.accentLight.position.set(0, 1.6, -3.6); S.add(this.accentLight);
+    // إضاءة على حيطة الشاشات
+    const wallLight = new THREE.PointLight(0x9ecbff, 22, 8, 2);
+    wallLight.position.set(0, 2.35, -3.1); S.add(wallLight);
+    const fill = new THREE.DirectionalLight(0xdfeaff, 0.5);
+    fill.position.set(-3, 3, 3); S.add(fill);
+  },
+
+  async addProp(key, opts){
+    let obj;
+    try{
+      const g = await loadGLB(key);
+      obj = g.scene.clone(true);
+    }catch(e){
+      obj = fallbackBox(opts.fw||.6, opts.fh||.6, opts.fd||.6, 0x2a3a4e);
+    }
+    if(opts.height) norm(obj, opts.height);
+    if(opts.width) norm(obj, opts.width, 'x');
+    shadows(obj, true, true);
+    obj.position.set(opts.x||0, 0, opts.z||0);
+    obj.rotation.y = opts.ry||0;
+    ground(obj, 0);
+    if(opts.y) obj.position.y += opts.y;
+    this.scene.add(obj);
+    return obj;
+  },
+
+  async buildProps(){
+    const P = [];
+    // مكتب الحارس في نص الغرفة، الحارس واقف وراه ووشه للكاميرا والزائر
+    P.push(this.addProp('desk',     { x:0, z:-2.65, height:.74, ry:0 }));
+    P.push(this.addProp('chairDesk',{ x:0, z:-1.95, height:.95, ry:0 }));
+    P.push(this.addProp('screen',   { x:0.05, z:-2.95, height:.34, y:.74, ry:Math.PI }).then(o => { this.monitor = o; }));
+    P.push(this.addProp('keyboard', { x:0.05, z:-2.4, height:.03, y:.74, ry:0 }));
+    P.push(this.addProp('mouse',    { x:0.45, z:-2.4, height:.03, y:.74, ry:0 }));
+    P.push(this.addProp('chair',    { x:1.5, z:-3.3, height:.9, ry:-2.9 }));
+    P.push(this.addProp('sofa',     { x:-4.3, z:-1.2, width:1.9, ry:Math.PI/2 }));
+    P.push(this.addProp('lamp',     { x:-3.55, z:-2.55, height:1.6, ry:0 }));
+    P.push(this.addProp('shelf',    { x:-4.35, z:1.6, height:1.8, ry:Math.PI/2 }));
+    P.push(this.addProp('plant',    { x:-4.3, z:0.5, height:1.1, ry:.4 }));
+    P.push(this.addProp('plant2',   { x:3.6, z:-4.0, height:1.0, ry:-.6 }));
+    P.push(this.addProp('rack',     { x:3.7, z:-2.4, height:1.7, ry:-Math.PI/2 }));
+    P.push(this.addProp('box',      { x:-3.85, z:-3.95, height:.42, ry:.3 }));
+    await Promise.all(P);
+    await this.addKit(['MonitorWall','Safe','AlarmButton','CoffeeMug']);
+
+    // حائط شاشات الكاميرات — بنك شاشات مضيء قدام هيكل الكيت
+    this.buildMonitorBank();
+
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(.5,.3),
+      new THREE.MeshBasicMaterial({ color:0x2f8fbf, transparent:true, opacity:.5 }));
+    glow.position.set(0.05, 0.93, -2.92); glow.rotation.y = Math.PI;
+    this.scene.add(glow);
+    this.screenGlow = glow;
+
+    const cardMat = new THREE.MeshStandardMaterial({ color:0xdfe8f3, roughness:.5, emissive:0x223344, emissiveIntensity:.4 });
+    this.card = new THREE.Mesh(new THREE.BoxGeometry(.16,.10,.005), cardMat);
+    this.card.visible = false;
+    this.scene.add(this.card);
+  },
+
+  buildMonitorBank(){
+    const c = document.createElement('canvas');
+    c.width = 1024; c.height = 512;
+    const g = c.getContext('2d');
+    this.monBankCanvas = c;
+    const draw = () => {
+      g.fillStyle = '#0b1420'; g.fillRect(0,0,c.width,c.height);
+      const cells = [[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]];
+      cells.forEach(([cx,cy],i) => {
+        const w = 320, h = 232, x = 16 + cx*336, y = 14 + cy*248;
+        g.fillStyle = '#101d2c'; g.fillRect(x,y,w,h);
+        const t = (performance.now()*0.0004) + i;
+        g.fillStyle = '#16324a'; g.fillRect(x+4,y+4,w-8,h-34);
+        g.fillStyle = '#1d4362'; g.fillRect(x+4,y+h-64,w-8,30);
+        g.fillStyle = '#2f6f96';
+        const px = x + 40 + (Math.sin(t)*0.5+0.5)*(w-100);
+        const py = y + 90 + Math.cos(t*1.3)*14;
+        g.fillRect(px, py, 26, 44);
+        g.strokeStyle = 'rgba(120,200,255,.18)'; g.lineWidth = 1;
+        for(let k=0;k<h;k+=4){ g.beginPath(); g.moveTo(x+4,y+k); g.lineTo(x+w-4,y+k); g.stroke(); }
+        g.fillStyle = '#8fb6d6'; g.font = '16px monospace';
+        g.fillText('CAM ' + (i+1), x+10, y+h-8);
+        g.fillStyle = '#e05a5a'; g.beginPath(); g.arc(x+w-18, y+h-14, 5, 0, 6.28); g.fill();
+      });
+      this.monBankTex.needsUpdate = true;
+    };
+    this.monBankTex = new THREE.CanvasTexture(c);
+    this.monBankTex.colorSpace = THREE.SRGBColorSpace;
+    draw();
+    this._monDraw = draw;
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.25),
+      new THREE.MeshBasicMaterial({ map:this.monBankTex }));
+    scr.position.set(0, 1.9, -3.93);
+    this.scene.add(scr);
+    this.monBank = scr;
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(2.62, 1.37, .06),
+      new THREE.MeshStandardMaterial({ color:0x16202c, roughness:.6, metalness:.4 }));
+    fr.position.set(0, 1.9, -3.97); this.scene.add(fr);
+  },
+
+  async addKit(names){
+    let base;
+    try{
+      const g = await loadGLB('bank');
+      base = g.scene;
+    }catch(e){ report.failed.push('bank-kit'); return; }
+    const place = {
+      MonitorWall:{ x:0, y:1.15, z:-4.24, h:1.62 },
+      Safe:{ x:-4.05, y:0, z:-3.5, h:1.15 },
+      AlarmButton:{ x:2.45, y:1.3, z:-4.28, w:0.26 },
+      CoffeeMug:{ x:0.42, y:0.75, z:-2.72, w:0.09 },
+      Chair_Base:{ x:-0.2, y:0, z:0.1, h:0.9 }
+    };
+    for(const n of names){
+      const node = base.getObjectByName(n);
+      if(!node){ report.failed.push('kit:'+n); continue; }
+      const c = node.clone(true);
+      const o = place[n] || { x:0, y:1, z:-4.2 };
+      if(o.w) norm(c, o.w, 'x'); else if(o.h) norm(c, o.h);
+      shadows(c, true, true);
+      c.position.set(o.x||0, 0, o.z||0);
+      c.rotation.y = o.ry||0;
+      ground(c, o.y||0);
+      this.scene.add(c);
+      report.ok.push('kit:'+n);
+    }
+  },
+
+  /* ===== تحكم اللاعب (طرف ثالث) ===== */
+  walkable(x,z){
+    const inRoom = (Math.abs(x) < 4.72 && z > -4.12 && z < 4.12);
+    const inCorr = (x >= 4.72 && x <= 8.25 && z > 0.86 && z < 2.54);
+    return inRoom || inCorr;
+  },
+  blocked(x,z){
+    // المكتب والكنبة والأرفف: مش بنمشي فيها
+    const obs = [[0,-2.65,.95],[ -4.3,-1.2,.75],[4.25,-2.95,.6],[-3.3,-3.95,.7],[3.7,-2.4,.5]];
+    for(const [ox,oz,r] of obs){ if(Math.hypot(x-ox, z-oz) < r) return true; }
+    return false;
+  },
+  setInput(ix, iy){ this.input.x = ix; this.input.y = iy; },
+  zones(){ return [
+    { id:'desk', x:0.35, z:-1.35, r:1.9, label:'مكتب الأمن' },
+    { id:'gate', x:7.9, z:1.7, r:1.7, label:'البوابة' },
+    { id:'cam',  x:-3.3, z:-3.5, r:1.7, label:'غرفة المراقبة' }
+  ];},
+  nearestZone(){
+    const g = this.guard; if(!g) return null;
+    let best = null, bd = 9;
+    for(const z of this.zones()){
+      const d = Math.hypot(g.position.x - z.x, g.position.z - z.z);
+      if(d < z.r && d < bd){ bd = d; best = z; }
+    }
+    return best;
+  },
+  updatePlayer(dt){
+    const g = this.guard; if(!g) return;
+    const sp = 2.15;
+    let ix = this.input.x, iy = this.input.y;
+    // اتجاه الحركة بالنسبة للكاميرا
+    const camYaw = this.camYaw || 0;
+    this._movingNow = Math.hypot(ix,iy) > 0.12;
+    let dx = ix * Math.cos(camYaw) + iy * Math.sin(camYaw);
+    let dz = -ix * Math.sin(camYaw) + iy * Math.cos(camYaw);
+    const len = Math.hypot(dx,dz);
+    const moving = len > 0.12;
+    if(moving){
+      dx /= len; dz /= len;
+      const nx = g.position.x + dx*sp*dt;
+      const nz = g.position.z + dz*sp*dt;
+      if(this.walkable(nx, g.position.z) && !this.blocked(nx, g.position.z)) g.position.x = nx;
+      if(this.walkable(g.position.x, nz) && !this.blocked(g.position.x, nz)) g.position.z = nz;
+      const target = Math.atan2(dx, dz);
+      let d = target - g.rotation.y;
+      while(d > Math.PI) d -= Math.PI*2;
+      while(d < -Math.PI) d += Math.PI*2;
+      g.rotation.y += d * Math.min(1, dt*12);
+    }
+    if(moving !== this._wasMoving){
+      this._wasMoving = moving;
+      const idle = this.actions.idle, walk = this.actions.walk;
+      if(moving){
+        if(idle) idle.setEffectiveWeight(0);
+        if(walk){ walk.reset(); walk.setEffectiveWeight(1); }
+      } else {
+        if(walk) walk.setEffectiveWeight(0);
+        if(idle){ idle.reset(); idle.setEffectiveWeight(1); }
+      }
+    }
+  },
+  pathWalk(pts, speed, onDone, onStep){
+    const segs = []; let total = 0;
+    for(let i=1;i<pts.length;i++){
+      const a = pts[i-1], b = pts[i];
+      const L = Math.hypot(b.x-a.x, b.z-a.z);
+      segs.push({ a, b, L }); total += L;
+    }
+    this._path = { segs, total, speed, t0:performance.now(), onDone, onStep };
+  },
+  updatePath(){
+    const P = this._path; if(!P) return;
+    const root = this.visitor; if(!root) { this._path = null; return; }
+    const travelled = (performance.now() - P.t0) / 1000 * P.speed;
+    let rem = travelled, seg = P.segs[P.segs.length-1], prev = null;
+    for(const sg of P.segs){
+      if(rem <= sg.L){ seg = sg; break; }
+      rem -= sg.L; prev = sg;
+    }
+    const k = seg.L > 0.001 ? Math.min(1, rem/seg.L) : 1;
+    const x = seg.a.x + (seg.b.x - seg.a.x)*k;
+    const z = seg.a.z + (seg.b.z - seg.a.z)*k;
+    root.position.x = x; root.position.z = z;
+    const hx = seg.b.x - seg.a.x, hz = seg.b.z - seg.a.z;
+    if(Math.hypot(hx,hz) > 0.01){
+      const target = Math.atan2(hx, hz);
+      let d = target - root.rotation.y;
+      while(d > Math.PI) d -= Math.PI*2;
+      while(d < -Math.PI) d += Math.PI*2;
+      root.rotation.y += d * 0.25;
+    }
+    if(travelled >= P.total){
+      this._path = null;
+      const cb = P.onDone; P.onDone = null;
+      if(cb) cb();
+    }
+  },
+  clampCam(x, z){
+    // جوه الأوضة أو الكوريدور، وبعيد عن الحيطة شوية
+    const m = 0.35;
+    if(x >= 4.6 && z > 0.95 && z < 2.45){
+      return [Math.min(8.1, Math.max(4.6, x)), Math.min(2.45, Math.max(0.95, z))];
+    }
+    return [Math.min(4.55-m, Math.max(-4.55+m, x)), Math.min(4.15-m, Math.max(-4.15+m, z))];
+  },
+  updateCam(dt){
+    const g = this.guard; if(!g) return;
+    if(this._movingNow){
+      let d = g.rotation.y - (this.camYaw||0);
+      while(d > Math.PI) d -= Math.PI*2;
+      while(d < -Math.PI) d += Math.PI*2;
+      this.camYaw = (this.camYaw||0) + d * Math.min(1, dt*2.4);
+    }
+    const yaw = (this.camYaw||0) + (this.drag.x * 1.6) + (this.orbit||0);
+    const dist = 3.15;
+    let [tx, tz] = this.clampCam(g.position.x - Math.sin(yaw)*dist, g.position.z - Math.cos(yaw)*dist);
+    const ty = 2.25;
+    const k = Math.min(1, dt*7);
+    this.camera.position.x += (tx - this.camera.position.x) * k;
+    this.camera.position.z += (tz - this.camera.position.z) * k;
+    this.camera.position.y += (ty - this.camera.position.y) * k;
+    this.camera.lookAt(g.position.x, 1.1, g.position.z);
+  },
+
+  async buildCharacters(){
+    let base = null, idleClip = null, walkClip = null;
+    try{
+      const g = await loadGLB('char');
+      base = g.scene;
+      const gi = await loadGLB('charIdle');
+      const gw = await loadGLB('charWalk');
+      idleClip = gi.animations.find(a => /idle/i.test(a.name)) || gi.animations[0];
+      walkClip = gw.animations.find(a => /walk/i.test(a.name)) || gw.animations[0];
+      report.ok.push('characters');
+    }catch(e){
+      report.failed.push('characters');
+    }
+    this.clips = { idle: idleClip, walk: walkClip };
+    this.charBase = base;
+
+    // جلود الشخصيات (Kenney skins) — الموديل بييجي من غير تكستشر
+    this.skins = [];
+    try{
+      const tl = new THREE.TextureLoader();
+      for(const name of ['adventurer','criminal-masculine','cyborg-feminine','skater-feminine','skater-masculine']){
+        const tex = await tl.loadAsync('assets3/skins/' + name + '.png');
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.flipY = false;
+        this.skins.push(tex);
+      }
+      report.ok.push('skins');
+    }catch(e){ report.failed.push('skins'); }
+
+    const mkChar = (tint, skinIdx) => {
+      let root;
+      if(base){ root = skClone(base); norm(root, 0.9); }
+      else root = fallbackBox(.45, 1.78, .3, 0x3b5570);
+      shadows(root, true, true);
+      const tex = (this.skins && this.skins.length) ? this.skins[(skinIdx === undefined ? Math.floor(Math.random()*this.skins.length) : skinIdx) % this.skins.length] : null;
+      root.traverse(o => {
+        if(o.isMesh && o.material){
+          o.material = o.material.clone();
+          if(tex){ o.material.map = tex; o.material.color = new THREE.Color(0xffffff); }
+          o.material.side = THREE.FrontSide;
+          o.material.needsUpdate = true;
+        }
+      });
+      const mixer = new THREE.AnimationMixer(root);
+      return { root, mixer };
+    };
+    this.mkChar = mkChar;
+
+    const gd = mkChar(0, 0);
+    gd.root.position.set(0.35, 0, -1.35);
+    gd.root.rotation.y = Math.PI - 0.12;
+    ground(gd.root, 0);
+    this.scene.add(gd.root);
+    this.guard = gd.root; this.guardMixer = gd.mixer;
+    const aIdle = idleClip ? gd.mixer.clipAction(idleClip) : null;
+    const aWalk = walkClip ? gd.mixer.clipAction(walkClip) : null;
+    if(aIdle){ aIdle.play(); aIdle.setEffectiveWeight(1); }
+    if(aWalk){ aWalk.play(); aWalk.setEffectiveWeight(0); }
+    this.actions = { idle:aIdle, walk:aWalk };
+
+    this.visitorGroup = new THREE.Group();
+    this.scene.add(this.visitorGroup);
+    this.visitorGroup.visible = false;
+  },
+
+  setCompany(company){
+    if(!company) return;
+    const hex = company.accent || '#f5b942';
+    this.accent = parseInt(hex.replace('#',''), 16);
+    if(this.accentLight) this.accentLight.color.setHex(this.accent);
+    if(this.emblemCanvas){
+      const c = this.emblemCanvas, x = c.getContext('2d');
+      x.clearRect(0,0,c.width,c.height);
+      const grad = x.createLinearGradient(0,0,c.width,0);
+      grad.addColorStop(0, company.col[0]); grad.addColorStop(1, company.col[1]);
+      x.fillStyle = grad; x.globalAlpha = .18; x.fillRect(0,40,c.width,176); x.globalAlpha = 1;
+      x.strokeStyle = company.accent; x.lineWidth = 4; x.strokeRect(8,48,c.width-16,160);
+      x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.direction = 'rtl';
+      x.font = 'bold 84px Tahoma, Arial';
+      x.fillText(company.name, c.width/2, 158);
+      x.font = '36px Tahoma, Arial'; x.fillStyle = company.accent;
+      x.fillText(company.sector || '', c.width/2, 205);
+      this.emblemTex.needsUpdate = true;
+    }
+  },
+
+  /* ===== الزائر ===== */
+  visitorIn(person, cb){
+    this.visitorGroup.clear();
+    const made = this.mkChar ? this.mkChar(0, 1 + Math.floor(Math.random()*4)) : { root: fallbackBox(.45,1.78,.3,0x3b5570), mixer:null };
+    const root = made.root;
+    if(this.charBase) norm(root, person.height || 0.9);
+    shadows(root, true, true);
+    const gx = 8.05, gz = 1.7;
+    root.position.set(gx, 0, gz);
+    root.rotation.y = -Math.PI/2;
+    ground(root, 0);
+    this.visitorGroup.add(root);
+    this.visitorGroup.visible = true;
+    this.visitor = root;
+    const mixer = made.mixer || new THREE.AnimationMixer(root);
+    this.visitorMixer = mixer;
+    const walk = this.clips && this.clips.walk ? mixer.clipAction(this.clips.walk) : null;
+    const idle = this.clips && this.clips.idle ? mixer.clipAction(this.clips.idle) : null;
+    if(walk) walk.play();
+    // لو اللاعب واقف عند البوابة، الزائر يستنى هناك؛ غير كده يمشي للمكتب
+    const pz = this.nearestZone();
+    const atGate = pz && pz.id === 'gate';
+    const pts = atGate
+      ? [{x:gx,z:gz},{x:7.5,z:1.7}]
+      : [{x:gx,z:gz},{x:6.6,z:1.7},{x:5.4,z:1.7},{x:2.6,z:1.3},{x:1.55,z:-0.6},{x:1.15,z:-3.35},{x:0.55,z:-3.45}];
+    this.pathWalk(pts, 1.55, () => {
+      if(walk) walk.stop();
+      if(idle){ idle.reset().play(); }
+      const g = this.guard ? this.guard.position : {x:0,z:-3};
+      root.rotation.y = Math.atan2(g.x - root.position.x, g.z - root.position.z);
+      if(cb) cb();
+    });
+    this._visitorAtGate = !!atGate;
+    this._visitorGateCb = atGate ? cb : null;
+    this._walking = true;
+  },
+
+  visitorOut(cb){
+    if(!this.visitor){ if(cb) cb(); return; }
+    const p = this.visitor.position;
+    const walk = this.clips && this.clips.walk ? (this.visitorMixer && this.visitorMixer.clipAction(this.clips.walk)) : null;
+    const idle = this.clips && this.clips.idle ? (this.visitorMixer && this.visitorMixer.clipAction(this.clips.idle)) : null;
+    if(idle) idle.stop();
+    if(walk) walk.reset().play();
+    this.pathWalk([{x:p.x,z:p.z},{x:3.2,z:1.55},{x:5.4,z:1.7},{x:6.6,z:1.7},{x:8.2,z:1.7}], 1.7, () => {
+      if(walk) walk.stop();
+      this.visitorGroup.visible = false;
+      if(cb) cb();
+    });
+  },
+
+  handCard(){
+    if(!this.card || !this.visitor) return;
+    this.card.visible = true;
+    const vp = this.visitor ? this.visitor.position : {x:1.5,z:-1.9}; this.card.position.set(vp.x, 1.15, vp.z);
+    this.card.rotation.set(-0.9, 0.2, 0);
+    this._cardT = 0;
+  },
+
+  /* حركة كاميرا تعريفية عند بداية الشيفت */
+  introWalk(dur=3.2, cb){
+    this.intro = { t:0, dur, cb };
+  },
+
+  bindDrag(canvas){
+    let down=false, lx=0, ly=0, moved=0;
+    const start = e => { down=true; moved=0; lx=(e.touches?e.touches[0].clientX:e.clientX); ly=(e.touches?e.touches[0].clientY:e.clientY); };
+    const move = e => {
+      if(!down) return;
+      const cx = (e.touches?e.touches[0].clientX:e.clientX);
+      const cy = (e.touches?e.touches[0].clientY:e.clientY);
+      moved += Math.abs(cx-lx) + Math.abs(cy-ly);
+      this.drag.tx = clampN(this.drag.tx + (cx-lx)*0.0016, -0.55, 0.55);
+      this.drag.ty = clampN(this.drag.ty + (cy-ly)*0.0010, -0.16, 0.22);
+      lx=cx; ly=cy;
+    };
+    const end = e => {
+      if(down && moved < 10 && this.onPick){
+        const p = e.changedTouches ? e.changedTouches[0] : e;
+        const hit = this.pickAt(canvas, p.clientX, p.clientY);
+        if(hit) this.onPick(hit);
+      }
+      down=false;
+    };
+    canvas.addEventListener('pointerdown', start);
+    canvas.addEventListener('pointermove', move);
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', () => { down=false; });
+    canvas.addEventListener('pointerleave', () => { down=false; });
+  },
+
+  pickAt(canvas, x, y){
+    try{
+      const r = canvas.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((x-r.left)/r.width)*2-1, -((y-r.top)/r.height)*2+1);
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(ndc, this.camera);
+      const hits = ray.intersectObjects(this.scene.children, true);
+      for(const h of hits){
+        let o = h.object;
+        while(o){
+          if(this.visitor && o === this.visitor) return 'visitor';
+          if(this.monitor && o === this.monitor) return 'screen';
+          o = o.parent;
+        }
+      }
+    }catch(e){}
+    return null;
+  },
+
+  loop(){
+    const tick = () => {
+      requestAnimationFrame(tick);
+      if(!this.renderer) return;
+      const dt = Math.min(this.clock.getDelta(), .12);
+
+      if(this.guardMixer) this.guardMixer.update(dt);
+      if(this.visitorMixer) this.visitorMixer.update(dt);
+
+      // حركة الزائر على مسار
+      this.updatePath();
+      // تحكم اللاعب + كاميرا التتبع
+      if(this.thirdPerson) this.updatePlayer(dt);
+
+      // كارت الهوية
+      if(this.card && this.card.visible){
+        this._cardT = (this._cardT||0) + dt;
+        const k = Math.min(this._cardT/1.1, 1);
+        this.card.position.lerp(new THREE.Vector3(this.guard.position.x, 1.2, this.guard.position.z), 0.06);
+        this.card.position.y = 1.15 + Math.sin(k*Math.PI)*0.14;
+        this.card.rotation.y = 0.2 + k*0.5;
+        if(k>=1){ this.card.visible = false; }
+      }
+
+      // كاميرا
+      const t = performance.now()*0.00035;
+      this.drag.x += (this.drag.tx - this.drag.x)*.08;
+      this.drag.y += (this.drag.ty - this.drag.y)*.08;
+
+      if(this.intro){
+        this.intro.t += dt;
+        const k = Math.min(this.intro.t/this.intro.dur, 1);
+        const e = 1-Math.pow(1-k,3);
+        const z = -2.2 + e*5.1;
+        this.camera.position.set(0.3*(1-e), 1.62 - 0.02*e, z);
+        this.camera.lookAt(0, 1.15, -0.9);
+        if(k>=1){ this.intro = null; if(this._introCb){ const c=this._introCb; this._introCb=null; c(); } }
+      } else if(this.thirdPerson){
+        this.updateCam(dt);
+      } else {
+        this.camera.position.set(
+          this.camBase.x + this.drag.x*1.4 + Math.sin(t)*0.045,
+          this.camBase.y + this.drag.y*0.9,
+          this.camBase.z
+        );
+        this.camera.lookAt(this.lookBase.x, this.lookBase.y + this.drag.y*0.5, this.lookBase.z);
+      }
+
+      if(this._monDraw && (performance.now() % 400) < 20){ this._monDraw(); }
+      if(this.screenGlow){
+        this.screenGlow.material.opacity = .42 + Math.sin(performance.now()*0.002)*0.08;
+      }
+      this.renderer.render(this.scene, this.camera);
+    };
+    tick();
+  }
+};
+
+function clampN(v,a,b){ return Math.max(a, Math.min(b, v)); }
+
+window.World = World;
+window.THREE = THREE;
+export default World;
