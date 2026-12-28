@@ -64,7 +64,7 @@ const World = {
   camBase:new THREE.Vector3(0.55,2.35,4.15),
   lookBase:new THREE.Vector3(-0.1,1.15,-2.4),
   drag:{ x:0, y:0, tx:0, ty:0 },
-  input:{ x:0, y:0 }, thirdPerson:true, orbit:0, camYaw:0,
+  input:{ x:0, y:0 }, thirdPerson:true, orbit:0, camYaw:0, npcs:[],
   intro:null,
   actions:{},
 
@@ -473,6 +473,51 @@ const World = {
     this._pvR = null; this._pvLoop = false; this._pv = null;
   },
 
+  /* ===== موظفين بيتحركوا في المكان ===== */
+  spawnNpc(route, speed, skinIdx){
+    if(!this.charBase) return null;
+    const made = this.mkChar ? this.mkChar(0, skinIdx) : null;
+    if(!made) return null;
+    const root = made.root;
+    norm(root, 0.92);
+    shadows(root, true, true);
+    root.position.set(route[0].x, 0, route[0].z);
+    ground(root, 0);
+    this.scene.add(root);
+    const mixer = made.mixer || new THREE.AnimationMixer(root);
+    const walk = this.clips && this.clips.walk ? mixer.clipAction(this.clips.walk) : null;
+    const idle = this.clips && this.clips.idle ? mixer.clipAction(this.clips.idle) : null;
+    if(walk) walk.play();
+    const n = { root, mixer, walk, idle, route, i:1, speed, wait:0 };
+    this.npcs.push(n);
+    return n;
+  },
+  updateNpcs(dt){
+    if(!this.npcs) return;
+    for(const n of this.npcs){
+      if(n.wait > 0){ n.wait -= dt; if(n.wait <= 0 && n.walk){ n.walk.setEffectiveWeight(1); if(n.idle) n.idle.setEffectiveWeight(0); } continue; }
+      const tgt = n.route[n.i];
+      const dx = tgt.x - n.root.position.x, dz = tgt.z - n.root.position.z;
+      const d = Math.hypot(dx,dz);
+      if(d < 0.12){
+        n.i = (n.i + 1) % n.route.length;
+        n.wait = 1.6 + Math.random()*2.2;
+        if(n.walk) n.walk.setEffectiveWeight(0);
+        if(n.idle){ n.idle.reset(); n.idle.setEffectiveWeight(1); }
+        continue;
+      }
+      const step = Math.min(d, n.speed*dt);
+      n.root.position.x += dx/d*step;
+      n.root.position.z += dz/d*step;
+      const target = Math.atan2(dx, dz);
+      let a = target - n.root.rotation.y;
+      while(a > Math.PI) a -= Math.PI*2;
+      while(a < -Math.PI) a += Math.PI*2;
+      n.root.rotation.y += a * Math.min(1, dt*8);
+      n.mixer.update(dt);
+    }
+  },
+
   /* ===== تحكم اللاعب (طرف ثالث) ===== */
   walkable(x,z){
     const inRoom = (Math.abs(x) < 4.72 && z > -4.12 && z < 4.12);
@@ -660,6 +705,13 @@ const World = {
     this.actions = { idle:aIdle, walk:aWalk };
     this.camYaw = gd.root.rotation.y;
 
+    // موظفين بيتحركوا في المكان
+    try{
+      this.spawnNpc([{x:-3.6,z:1.6},{x:-3.6,z:-2.0},{x:-2.2,z:-2.0},{x:-2.2,z:1.6}], 0.85, 2);
+      this.spawnNpc([{x:3.2,z:0.4},{x:3.2,z:-2.2},{x:1.9,z:-0.6},{x:2.6,z:1.4}], 0.75, 3);
+      report.ok.push('npcs');
+    }catch(e){ report.failed.push('npcs'); }
+
     this.visitorGroup = new THREE.Group();
     this.scene.add(this.visitorGroup);
     this.visitorGroup.visible = false;
@@ -807,6 +859,7 @@ const World = {
 
       // حركة الزائر على مسار
       this.updatePath();
+      this.updateNpcs(dt);
       // تحكم اللاعب + كاميرا التتبع
       if(this.thirdPerson) this.updatePlayer(dt);
 
