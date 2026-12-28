@@ -1316,8 +1316,14 @@ function osBody(app){
         ${D.watch.length?`<div class="tiny" style="color:#fca5a5;margin-top:.2rem">⚠️ على قائمة الممنوعين: ${D.watch.map(w=>esc(w.name)).join('، ')}</div>`:''}`;
     }
     case 'employees': {
-      const rows = D.emps.map(e => [e.name, e.id, e.dept, e.badge, e.status]);
-      return `${tableHTML(['الاسم','الكود','الإدارة','انتهاء البطاقة','الحالة'], rows.slice(p*per,p*per+per), 'مفيش موظفين')}${pagerHTML(rows.length, per)}`;
+      const list = D.emps.slice(p*per, p*per+per);
+      return `<div class="tiny muted">اضغط على أي موظف تشوف ملفه</div>
+        ${list.map((e,i) => `<button class="emp-row" data-emp="${p*per+i}">
+            <span class="emp-av">${esc((e.name||'؟')[0])}</span>
+            <span class="emp-main"><b>${esc(e.name)}</b><i>${esc(e.id)} • ${esc(e.dept)}</i></span>
+            <span class="tag ${e.status==='سارية'?'g':'r'}">${esc(e.status)}</span>
+          </button>`).join('') || '<div class="tiny muted">مفيش موظفين</div>'}
+        ${pagerHTML(D.emps.length, per)}`;
     }
     case 'permits': {
       const rows = D.permits.map(e => [e.name, e.zone, e.exp, e.status, e.ref]);
@@ -1395,6 +1401,25 @@ function osBody(app){
 }
 
 function bindOs(){
+  $$('[data-emp]').forEach(b => b.onclick = () => {
+    const e = (S.cur.data.emps||[])[+b.dataset.emp];
+    if(!e) return;
+    const mine = (S.logs.entries||[]).filter(x => x.who === e.name).slice(-3);
+    modal(`
+      <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.4rem">
+        <div class="avatar sm">${esc((e.name||'؟')[0])}</div>
+        <div><b style="font-size:.9rem">${esc(e.name)}</b><div class="tiny muted">${esc(e.id)} — ${esc(e.dept)}</div></div>
+        <div style="flex:1"></div>
+        <span class="tag ${e.status==='سارية'?'g':'r'}">${esc(e.status)}</span>
+      </div>
+      <div class="card" style="padding:.45rem;display:flex;flex-direction:column;gap:.2rem">
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">انتهاء البطاقة</span><b>${esc(e.badge)}</b></div>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">الإدارة</span><b>${esc(e.dept)}</b></div>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">دخل النهاردة</span><b>${mine.length?esc(mine.map(m=>m.t).join('، ')):'لسه مسجلش'}</b></div>
+      </div>
+      ${e.status!=='سارية'?'<div class="tiny" style="color:#fca5a5;margin-top:.35rem">بطاقة منتهية — أي دخول بيتصعّد للمشرف.</div>':''}
+      <button class="btn primary" style="margin-top:.45rem" onclick="closeModal()">تمام</button>`);
+  });
   $$('[data-msg]').forEach(b => b.onclick = () => {
     const m = (S.cur.msgs||[]).find(x=>x.id===b.dataset.msg);
     if(!m || m.read) return;
@@ -1443,7 +1468,8 @@ function endShift(){
   const accPct = acc ? Math.round(((q.stats.correct + q.stats.partial*0.5) / acc) * 100) : 0;
   const base = Math.round(c.salary / 26 * RANKS[p.rank].mul);
   const bonus = q.stats.correct * 12 + q.stats.camOk * 15;
-  const penalty = q.stats.wrong * 15 + q.stats.camBad * 25;
+  const pendAppr = (q.approvals||[]).filter(a=>a.state==='pending').length;
+  const penalty = q.stats.wrong * 15 + q.stats.camBad * 25 + pendAppr * 10;
   const pay = Math.max(0, base + bonus - penalty);
   q.report = { accPct, base, bonus, penalty, pay };
   p.money += pay;
@@ -1452,7 +1478,7 @@ function endShift(){
   if(accPct < 55) p.warnings = Math.min(3, p.warnings + 1);
   if(accPct >= 85) p.rep = clamp(p.rep + 3, 0, 100);
   const promoted = rankUp();
-  S.history.push({ d:S.day, t:`وردية في ${c.name} — دقة ${accPct}% — ${money(pay)}` });
+  S.history.push({ d:S.day, t:`وردية في ${c.name} — دقة ${accPct}% — ${money(pay)}` + (pendAppr?` — ${pendAppr} موافقة متروكة`:'') });
   const fired = p.warnings >= 3;
   if(fired){ p.hired = false; p.fired++; S.history.push({ d:S.day, t:'اتفصلت من ' + c.name + ' بعد ٣ إنذارات' }); p.company = null; }
   p.warnings = fired ? 0 : p.warnings;
@@ -1483,6 +1509,8 @@ function renderReview(){
         <div class="row" style="justify-content:space-between"><span class="tiny muted">مقبولة جزئياً</span><b>${q.stats.partial}</b></div>
         <div class="row" style="justify-content:space-between"><span class="tiny muted">قرارات غلط</span><b style="color:#fca5a5">${q.stats.wrong}</b></div>
         <div class="row" style="justify-content:space-between"><span class="tiny muted">تنبيهات كاميرات</span><b>${q.stats.camOk} صح / ${q.stats.camBad} ضاعت</b></div>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">موافقات اتعاملت</span><b>${(q.approvals||[]).filter(a=>a.state!=='pending').length} / ${(q.approvals||[]).length}</b></div>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">رسائل اتقريت</span><b>${(q.msgs||[]).filter(m=>m.read).length} / ${(q.msgs||[]).length}</b></div>
       </div>
       <div class="card" style="padding:.5rem;display:flex;flex-direction:column;gap:.2rem">
         <div class="row" style="justify-content:space-between"><span class="tiny muted">أساس اليومية</span><b>${money(r.base)}</b></div>
