@@ -461,3 +461,13 @@ table.grid td{padding:.28rem .3rem;border-bottom:1px solid rgba(255,255,255,.05)
 .set-row.on{ border-color:rgba(52,211,153,.6); background:rgba(52,211,153,.12); }
 .set-row.on b{ color:#6ee7b7; }
 @media (max-width:560px){ .set-grid{ grid-template-columns:1fr; } }
+
+/* ===== تطبيقات الكمبيوتر الجديدة ===== */
+.msg, .appr{ background:rgba(255,255,255,.04); border:1px solid rgba(120,170,220,.16);
+  border-radius:9px; padding:.38rem .45rem; margin-bottom:.28rem; }
+.msg.new{ border-color:rgba(96,165,250,.55); background:rgba(96,165,250,.09); }
+.appr.approved{ border-color:rgba(52,211,153,.45); }
+.appr.rejected{ border-color:rgba(248,113,113,.45); }
+.msg-h{ display:flex; justify-content:space-between; font-size:.6rem; color:#9fb6cc; margin-bottom:.12rem; }
+.msg-h b{ color:#e8eef7; font-size:.64rem; }
+.msg-b{ font-size:.64rem; line-height:1.5; color:#cbd8e8; margin-bottom:.2rem; }
