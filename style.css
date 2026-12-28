@@ -471,3 +471,11 @@ table.grid td{padding:.28rem .3rem;border-bottom:1px solid rgba(255,255,255,.05)
 .msg-h{ display:flex; justify-content:space-between; font-size:.6rem; color:#9fb6cc; margin-bottom:.12rem; }
 .msg-h b{ color:#e8eef7; font-size:.64rem; }
 .msg-b{ font-size:.64rem; line-height:1.5; color:#cbd8e8; margin-bottom:.2rem; }
+.emp-row{ display:flex; align-items:center; gap:.45rem; width:100%; text-align:right;
+  background:rgba(255,255,255,.04); border:1px solid rgba(120,170,220,.16);
+  border-radius:9px; padding:.32rem .42rem; margin-bottom:.24rem; color:#dbe7f4; }
+.emp-av{ width:1.5rem; height:1.5rem; border-radius:50%; background:#1e3a56; color:#9fc4e8;
+  display:flex; align-items:center; justify-content:center; font-size:.7rem; font-weight:800; }
+.emp-main{ flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.25; }
+.emp-main b{ font-size:.66rem; }
+.emp-main i{ font-style:normal; font-size:.56rem; color:#8ba0b6; }
