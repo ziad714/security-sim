@@ -553,6 +553,27 @@ function buildShift(){
     emps.push({ name:pick(FIRST_M)+' '+pick(LAST), id:'EMP-' + rnd(1000,9999), dept:pick(DEPTS), badge:'2027-0'+rnd(1,9)+'-15', status:'سارية' });
   }
   S.cur.data = { appts: shuffle(appts), emps: shuffle(emps), watch, permits };
+  // رسائل داخلية + طلبات موافقة حقيقية للوردية
+  const host = pick(HOSTS);
+  const watchName = pick(FIRST_M) + ' ' + pick(LAST);
+  S.cur.msgs = [
+    { id:'m1', from:'المشرف م. حسن', t:'08:05', read:false, kind:'watch',
+      text:'وصلنا بلاغ إن ' + watchName + ' ممنوع يدخل النهاردة. ضفته لقائمة الممنوعين في النظام.',
+      name:watchName },
+    { id:'m2', from:'إدارة المبنى', t:'08:20', read:false, kind:'info',
+      text:'صيانة المصعد رقم ٢ من ١٠ لـ ١٢. أي زائر عنده موعد في الأدوار العليا وجّهه للمصعد ١.' },
+    { id:'m3', from:'HR', t:'08:35', read:false, kind:'info',
+      text:'بطاقات الموظفين المنتهية لازم تتصعّد للمشرف، ممنوع أي دخول بيها ولو الموظف معروف.' }
+  ];
+  const apWho = [pick(FIRST_M)+' '+pick(LAST), pick(FIRST_F)+' '+pick(LAST)];
+  S.cur.approvals = [
+    { id:'a1', who:apWho[0], what:'تصريح مقاول — منطقة ' + pick(c.zones),
+      detail:'التصريح منتهي يوم ٢٠٢٦-١٢-١٠ والطلب بيقول إنه بيتجدد النهاردة.',
+      state:'pending', right:'reject' },
+    { id:'a2', who:apWho[1], what:'توصيل بعد ساعات العمل — ' + pick(c.zones),
+      detail:'مندوب عايز يدخل الساعة ٩ بالليل يسلم شنطة لمكتب مقفول.',
+      state:'pending', right:'reject' }
+  ];
   save();
 }
 
@@ -1201,7 +1222,10 @@ const OS_APPS = [
   { id:'incidents', name:'الحوادث',    icon:'⚠️' },
   { id:'shift',     name:'الورديات',   icon:'🗓️' },
   { id:'emergency', name:'الطوارئ',    icon:'🚨' },
-  { id:'stats',     name:'إحصائيات',   icon:'📈' }
+  { id:'stats',     name:'إحصائيات',   icon:'📈' },
+  { id:'messages',  name:'رسائل داخلية', icon:'✉️' },
+  { id:'approvals', name:'موافقات',    icon:'✅' },
+  { id:'archive',   name:'الأرشيف',    icon:'🗄️' }
 ];
 let OS = { app:'dashboard', page:0, search:'', drill:false };
 
@@ -1329,6 +1353,32 @@ function osBody(app){
         <div class="rule"><span>🧯</span><span>طفايات الحريق في الدور الأرضي اتفحصت امبارح.</span></div>
         <button class="btn ghost sm" id="ack-emg" style="margin-top:.3rem">✅ أقر باستلام التنبيهات</button>`;
     }
+    case 'messages': {
+      const msgs = q.msgs || [];
+      const unread = msgs.filter(m=>!m.read).length;
+      return `<div class="tiny muted">صندوق الرسائل الداخلية — ${unread} غير مقروء</div>
+        ${msgs.map(m => `<div class="msg ${m.read?'':'new'}">
+            <div class="msg-h"><b>${esc(m.from)}</b><span>${esc(m.t)}</span></div>
+            <div class="msg-b">${esc(m.text)}</div>
+            ${m.read?'':'<button class="btn ghost sm" data-msg="'+m.id+'">علّم كمقروء</button>'}
+          </div>`).join('') || '<div class="tiny muted">مفيش رسائل</div>'}`;
+    }
+    case 'approvals': {
+      const list = q.approvals || [];
+      const pend = list.filter(a=>a.state==='pending').length;
+      return `<div class="tiny muted">${pend} طلب مستني قرارك — كل موافقة بتتسجل باسمك.</div>
+        ${list.map(a => `<div class="appr ${a.state}">
+            <div class="msg-h"><b>${esc(a.who)}</b><span>${a.state==='pending'?'منتظر':(a.state==='approved'?'✅ موافقة':'⛔ رفض')}</span></div>
+            <div class="msg-b"><b>${esc(a.what)}</b><br><span class="tiny">${esc(a.detail)}</span></div>
+            ${a.state==='pending'?`<div class="row" style="gap:.3rem"><button class="btn green sm" data-appr="${a.id}:approve">✅ موافقة</button><button class="btn red sm" data-appr="${a.id}:reject">⛔ رفض</button></div>`:''}
+          </div>`).join('') || '<div class="tiny muted">مفيش طلبات</div>'}`;
+    }
+    case 'archive': {
+      const rows = (S.history||[]).slice().reverse().map(h => [h.d||'-', h.t||'']);
+      return `<div class="tiny muted">أرشيف الورديات والقرارات السابقة</div>
+        ${tableHTML(['اليوم','التفاصيل'], rows.slice(p*per,p*per+per), 'مفيش أرشيف لسه')}
+        ${pagerHTML(rows.length, per)}`;
+    }
     case 'stats': {
       const acc = q.stats.correct + q.stats.wrong + q.stats.partial;
       const pct = acc ? Math.round((q.stats.correct/acc)*100) : 0;
@@ -1345,6 +1395,27 @@ function osBody(app){
 }
 
 function bindOs(){
+  $$('[data-msg]').forEach(b => b.onclick = () => {
+    const m = (S.cur.msgs||[]).find(x=>x.id===b.dataset.msg);
+    if(!m || m.read) return;
+    m.read = true;
+    if(m.kind === 'watch' && m.name){
+      S.cur.data.watch.push({ name:m.name, reason:'بلاغ مشرف — ممنوع دخول', date:'2026-12-28' });
+      toast('اتضاف ' + m.name + ' لقائمة الممنوعين', 'info', 2200);
+    }
+    save(); renderComputer();
+  });
+  $$('[data-appr]').forEach(b => b.onclick = () => {
+    const [id, act] = b.dataset.appr.split(':');
+    const a = (S.cur.approvals||[]).find(x=>x.id===id);
+    if(!a || a.state !== 'pending') return;
+    a.state = act === 'approve' ? 'approved' : 'rejected';
+    const ok = (act === 'reject' && a.right === 'reject') || (act === 'approve' && a.right === 'approve');
+    if(ok){ S.player.xp += 8; S.player.rep = clamp(S.player.rep+1,0,100); toast('✅ قرار سليم', 'good'); }
+    else { S.cur.stats.incidents++; S.player.rep = clamp(S.player.rep-2,0,100); toast('❌ القرار ده فتح ثغرة', 'bad'); }
+    S.logs.incidents.push({ d:S.day, t:fmtClock(S.cur.clock), who:a.who, what:a.what + ' — ' + (act==='approve'?'موافقة':'رفض') });
+    save(); renderComputer();
+  });
   $$('[data-pg]').forEach(b => b.onclick = () => { OS.page = Math.max(0, OS.page + (+b.dataset.pg)); renderComputer(); });
   const addInc = $('#add-inc');
   if(addInc) addInc.onclick = () => {
