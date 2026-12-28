@@ -163,19 +163,31 @@ const World = {
     sign.position.set(4.8, 2.62, 1.7); S.add(sign);
 
     // ===== شباك على الحيطة الشمال (بيبان فيه الوقت) =====
-    const winFrameMat = new THREE.MeshStandardMaterial({ color:0x2a3644, roughness:.5, metalness:.5 });
+    const winFrameMat = new THREE.MeshStandardMaterial({ color:0x1b232e, roughness:.42, metalness:.6 });
+    this.winCanvas = document.createElement('canvas');
+    this.winCanvas.width = 512; this.winCanvas.height = 176;
+    this.winTex = new THREE.CanvasTexture(this.winCanvas);
+    this.winTex.colorSpace = THREE.SRGBColorSpace;
     const winGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 1.0),
-      new THREE.MeshBasicMaterial({ color:0x8fb8e0 }));
-    winGlow.name='windowPane'; winGlow.position.set(-4.88, 1.92, -0.9); winGlow.rotation.y = Math.PI/2; S.add(winGlow);
+      new THREE.MeshBasicMaterial({ map:this.winTex }));
+    winGlow.name='windowPane'; winGlow.position.set(-4.9, 1.92, -0.9); winGlow.rotation.y = Math.PI/2; S.add(winGlow);
     this.skyPanel = winGlow;
-    [[-0.9-1.55],[ -0.9+1.55]].forEach(([z]) => {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(.08, 1.2, .09), winFrameMat);
-      bar.position.set(-4.86, 1.92, z); S.add(bar);
+    [[-0.9-1.5],[ -0.9+1.5]].forEach(([z]) => {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(.1, 1.16, .1), winFrameMat);
+      bar.position.set(-4.85, 1.92, z); S.add(bar);
     });
-    [1.92-0.6, 1.92+0.6].forEach(y => {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(.08, .08, 3.2), winFrameMat);
-      bar.position.set(-4.86, y, -0.9); S.add(bar);
+    [1.92-0.58, 1.92+0.58].forEach(y => {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, 3.1), winFrameMat);
+      bar.position.set(-4.85, y, -0.9); S.add(bar);
     });
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(.26, .07, 3.2),
+      new THREE.MeshStandardMaterial({ color:0x2b3542, roughness:.55, metalness:.35 }));
+    sill.position.set(-4.79, 1.30, -0.9); S.add(sill);
+    const mullB = new THREE.Mesh(new THREE.BoxGeometry(.1, 1.16, .07), winFrameMat);
+    mullB.position.set(-4.85, 1.92, -0.9); S.add(mullB);
+    const mullH = new THREE.Mesh(new THREE.BoxGeometry(.1, .07, 2.9), winFrameMat);
+    mullH.position.set(-4.85, 1.92, -0.9); S.add(mullH);
+    this.drawWindow(8*60);
 
     // ===== خزانة المفاتيح (على الحيطة الشمال) =====
     const cabMat = new THREE.MeshStandardMaterial({ color:0x3d4a5c, roughness:.45, metalness:.65 });
@@ -202,8 +214,6 @@ const World = {
       new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(keyLblC), transparent:true }));
     keyLbl.name='keylbl'; keyLbl.position.set(-4.72, 1.88, .95); keyLbl.rotation.y = Math.PI/2; S.add(keyLbl);
 
-    const mull = new THREE.Mesh(new THREE.BoxGeometry(.07, 1.1, .07), winFrameMat);
-    mull.position.set(-4.86, 1.92, -0.9); S.add(mull);
 
     // ===== كوريدور المدخل (يمين) =====
     const corrMat = new THREE.MeshStandardMaterial({ color:0x2f3d4a, roughness:.85 });
@@ -272,6 +282,62 @@ const World = {
     em.name='emblem'; em.position.set(4.87, 2.2, -2.7); em.rotation.y = -Math.PI/2; S.add(em);
   },
 
+  /* ===== رسم الشباك (سما + عمارات + لمعة) ===== */
+  drawWindow(mins){
+    const c = this.winCanvas, tex = this.winTex;
+    if(!c || !tex) return;
+    const g = c.getContext('2d'), W = c.width, H = c.height;
+    const h = (((mins/60)%24)+24)%24;
+    const sm = (a,b,x) => { const t = Math.max(0, Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); };
+    const dayF = sm(6.2, 8.6, h) * (1 - sm(17.2, 19.8, h));
+    const warmF = Math.min(1, Math.max(0, 1 - Math.abs(h-6.8)/1.7) + Math.max(0, 1 - Math.abs(h-18.2)/1.7));
+    const mix = (a,b,t) => [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t];
+    const rgb = a => 'rgb(' + a.map(v=>Math.round(Math.max(0,Math.min(255,v)))).join(',') + ')';
+    const top = mix([10,20,44],[104,170,228],dayF);
+    const mid = mix([16,28,54],[172,214,246],dayF);
+    const hor = mix([22,36,66],[226,241,252],dayF);
+    const warm = mix(hor,[242,152,92],warmF*0.8);
+    const grd = g.createLinearGradient(0,0,0,H);
+    grd.addColorStop(0, rgb(top)); grd.addColorStop(0.58, rgb(mid)); grd.addColorStop(1, rgb(warm));
+    g.fillStyle = grd; g.fillRect(0,0,W,H);
+    const rnd = i => { const x = Math.sin(i*127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    const lit = 1 - dayF;
+    for(let i=0;i<11;i++){
+      const bw = W*0.05 + rnd(i)*W*0.07;
+      const bx = (i/11)*W + rnd(i+20)*W*0.02;
+      const bh = H*(0.13 + rnd(i+7)*0.30);
+      g.fillStyle = rgb([14+dayF*74, 20+dayF*78, 32+dayF*80]);
+      g.fillRect(bx, H-bh, bw, bh);
+      if(lit > 0.12){
+        for(let r=0; r<Math.floor(bh/9); r++){
+          for(let cc=0; cc<Math.floor(bw/7); cc++){
+            if(rnd(i*40 + r*7 + cc) > 0.74){
+              g.fillStyle = 'rgba(255,208,130,' + (0.14 + lit*0.42).toFixed(2) + ')';
+              g.fillRect(bx+3+cc*7, H-bh+4+r*9, 2.2, 3.0);
+            }
+          }
+        }
+      }
+    }
+    if(dayF > 0.25){
+      g.fillStyle = 'rgba(255,250,225,' + (0.45*dayF).toFixed(2) + ')';
+      g.beginPath(); g.arc(W*0.74, H*0.24, 11, 0, 7); g.fill();
+    } else {
+      g.fillStyle = 'rgba(228,240,255,0.9)';
+      g.beginPath(); g.arc(W*0.7, H*0.22, 8, 0, 7); g.fill();
+    }
+    const sh = g.createLinearGradient(0,0,W*0.9,H*1.5);
+    sh.addColorStop(0,'rgba(255,255,255,0)');
+    sh.addColorStop(0.38,'rgba(255,255,255,0.20)');
+    sh.addColorStop(0.46,'rgba(255,255,255,0.04)');
+    sh.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle = sh; g.fillRect(0,0,W,H);
+    const vg = g.createRadialGradient(W/2,H/2,H*0.15,W/2,H/2,W*0.6);
+    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,0.22)');
+    g.fillStyle = vg; g.fillRect(0,0,W,H);
+    tex.needsUpdate = true;
+  },
+
   /* ===== وقت النهار والليل ===== */
   setTimeOfDay(mins){
     if(!this.hemi) return;
@@ -302,9 +368,7 @@ const World = {
     this.sun.color.lerpColors(new THREE.Color(a.sc), new THREE.Color(b.sc), k);
     this.hemi.intensity = mix(a.hemi, b.hemi);
     this.panelMat.emissiveIntensity = mix(a.panel, b.panel);
-    if(this.skyPanel){
-      this.skyPanel.material.color.lerpColors(new THREE.Color(a.sky||0x8fb8e0), new THREE.Color(b.sky||0x8fb8e0), k);
-    }
+    this.drawWindow(h*60);
     const night = (h < 6.5 || h > 18.5);
     if(this.p1) this.p1.intensity = night ? 18 : 12;
     if(this.p2) this.p2.intensity = night ? 16 : 10;
