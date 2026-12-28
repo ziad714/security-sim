@@ -381,6 +381,98 @@ const World = {
     }
   },
 
+  /* ===== خلفية المنيو: مشهد حي لمكتب الأمن ===== */
+  async preview(canvas){
+    if(this._pv && this._pv.canvas === canvas) return;
+    this._pv = { canvas };
+    let r;
+    try{
+      r = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+    }catch(e){ return; }
+    r.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.05;
+    const sc = new THREE.Scene();
+    sc.fog = new THREE.Fog(0x0a1220, 8, 20);
+    const cam = new THREE.PerspectiveCamera(48, 1, .1, 60);
+    sc.add(new THREE.HemisphereLight(0xcfe2ff, 0x3a4757, 3.4));
+    const dl = new THREE.DirectionalLight(0xfff2d0, 1.8); dl.position.set(2,5,3); sc.add(dl);
+    const pl = new THREE.PointLight(0x9ecbff, 30, 12, 2); pl.position.set(0,2.4,-3.2); sc.add(pl);
+    const pl2 = new THREE.PointLight(0xffe2b0, 26, 12, 2); pl2.position.set(-1.4,2.6,0.8); sc.add(pl2);
+
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(10,9), new THREE.MeshStandardMaterial({ color:0x2b3a4d, roughness:.5, metalness:.2 }));
+    floor.rotation.x = -Math.PI/2; sc.add(floor);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(10,3,.18), new THREE.MeshStandardMaterial({ color:0x36444f, roughness:.9 }));
+    wall.position.set(0,1.5,-4.4); sc.add(wall);
+    const led = new THREE.Mesh(new THREE.BoxGeometry(8,.06,.06), new THREE.MeshStandardMaterial({ color:0xf5b942, emissive:0xf5b942, emissiveIntensity:2 }));
+    led.position.set(0,2.55,-4.3); sc.add(led);
+
+    // حائط الشاشات
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+    const g = c.getContext('2d');
+    g.fillStyle = '#0b1420'; g.fillRect(0,0,1024,512);
+    [[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]].forEach(([cx,cy],i) => {
+      const w=320,h=232,x=16+cx*336,y=14+cy*248;
+      g.fillStyle='#101d2c'; g.fillRect(x,y,w,h);
+      g.fillStyle='#16324a'; g.fillRect(x+4,y+4,w-8,h-34);
+      g.fillStyle='#2f6f96'; g.fillRect(x+70+((i*57)%160), y+90, 26, 44);
+      g.fillStyle='#8fb6d6'; g.font='16px monospace'; g.fillText('CAM '+(i+1), x+10, y+h-8);
+      g.fillStyle='#e05a5a'; g.beginPath(); g.arc(x+w-18,y+h-14,5,0,6.28); g.fill();
+    });
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.3), new THREE.MeshBasicMaterial({ map:tx }));
+    scr.position.set(0,1.9,-4.2); sc.add(scr);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(2.72,1.42,.06), new THREE.MeshStandardMaterial({ color:0x16202c, roughness:.6 }));
+    fr.position.set(0,1.9,-4.24); sc.add(fr);
+
+    // مكتب + حارس
+    try{
+      const d = (await loadGLB('desk')).scene.clone(true);
+      norm(d, .74); shadows(d, true, true); d.position.set(0,0,-2.6); ground(d,0); sc.add(d);
+      const ch = (await loadGLB('chairDesk')).scene.clone(true);
+      norm(ch, .95); ch.position.set(0,0,-1.9); ground(ch,0); sc.add(ch);
+      const base = (await loadGLB('char')).scene;
+      const root = skClone(base); norm(root, .92); shadows(root,true,true);
+      const idle = (await loadGLB('charIdle')).animations;
+      const skin = new THREE.TextureLoader();
+      const skinTex = await skin.loadAsync('assets3/skins/adventurer.png');
+      skinTex.colorSpace = THREE.SRGBColorSpace; skinTex.flipY = false;
+      root.traverse(o => { if(o.isMesh && o.material){ o.material = o.material.clone(); o.material.map = skinTex; o.material.color = new THREE.Color(0xffffff); o.material.needsUpdate = true; } });
+      root.position.set(0.25, 0, -1.25); root.rotation.y = Math.PI - 0.2; ground(root,0); sc.add(root);
+      const mx = new THREE.AnimationMixer(root);
+      const cl = idle.find(a => /idle/i.test(a.name)) || idle[0];
+      if(cl) mx.clipAction(cl).play();
+      this._pvMixer = mx;
+    }catch(e){}
+
+    this._pvR = r; this._pvScene = sc; this._pvCam = cam;
+    const fit = () => {
+      const w = canvas.parentElement.clientWidth || 1, h = canvas.parentElement.clientHeight || 1;
+      r.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix();
+    };
+    fit(); this._pvFit = fit;
+    if(!this._pvLoop){
+      this._pvLoop = true;
+      const t0 = performance.now();
+      const tick = () => {
+        if(!this._pvR) return;
+        requestAnimationFrame(tick);
+        const t = (performance.now()-t0)/1000;
+        if(this._pvMixer) this._pvMixer.update(0.016);
+        const a = 0.62 + Math.sin(t*0.16)*0.14;
+        this._pvCam.position.set(Math.sin(a)*5.2, 2.45 + Math.sin(t*0.3)*0.05, -1.0 + Math.cos(a)*5.2);
+        this._pvCam.lookAt(-0.9, 1.2, -3.4);
+        this._pvR.render(this._pvScene, this._pvCam);
+      };
+      tick();
+    }
+    if(this._pvFit) this._pvFit();
+  },
+  stopPreview(){
+    this._pvR = null; this._pvLoop = false; this._pv = null;
+  },
+
   /* ===== تحكم اللاعب (طرف ثالث) ===== */
   walkable(x,z){
     const inRoom = (Math.abs(x) < 4.72 && z > -4.12 && z < 4.12);
@@ -415,6 +507,7 @@ const World = {
     // اتجاه الحركة بالنسبة للكاميرا
     const camYaw = this.camYaw || 0;
     this._movingNow = Math.hypot(ix,iy) > 0.12;
+    this._fwdInput = iy > 0.35 && Math.abs(ix) < 0.65;
     let dx = ix * Math.cos(camYaw) + iy * Math.sin(camYaw);
     let dz = -ix * Math.sin(camYaw) + iy * Math.cos(camYaw);
     const len = Math.hypot(dx,dz);
@@ -489,21 +582,21 @@ const World = {
   },
   updateCam(dt){
     const g = this.guard; if(!g) return;
-    if(this._movingNow){
+    if(this._fwdInput){
       let d = g.rotation.y - (this.camYaw||0);
       while(d > Math.PI) d -= Math.PI*2;
       while(d < -Math.PI) d += Math.PI*2;
       this.camYaw = (this.camYaw||0) + d * Math.min(1, dt*2.4);
     }
     const yaw = (this.camYaw||0) + (this.drag.x * 1.6) + (this.orbit||0);
-    const dist = 3.15;
+    const dist = 4.0;
     let [tx, tz] = this.clampCam(g.position.x - Math.sin(yaw)*dist, g.position.z - Math.cos(yaw)*dist);
-    const ty = 2.25;
+    const ty = 2.5;
     const k = Math.min(1, dt*7);
     this.camera.position.x += (tx - this.camera.position.x) * k;
     this.camera.position.z += (tz - this.camera.position.z) * k;
     this.camera.position.y += (ty - this.camera.position.y) * k;
-    this.camera.lookAt(g.position.x, 1.1, g.position.z);
+    this.camera.lookAt(g.position.x, 1.05, g.position.z);
   },
 
   async buildCharacters(){
@@ -565,6 +658,7 @@ const World = {
     if(aIdle){ aIdle.play(); aIdle.setEffectiveWeight(1); }
     if(aWalk){ aWalk.play(); aWalk.setEffectiveWeight(0); }
     this.actions = { idle:aIdle, walk:aWalk };
+    this.camYaw = gd.root.rotation.y;
 
     this.visitorGroup = new THREE.Group();
     this.scene.add(this.visitorGroup);
