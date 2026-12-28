@@ -45,7 +45,7 @@ function load(){
 /* ---------- sound ---------- */
 let AC = null;
 function beep(freq=520, dur=0.09, type='sine', vol=0.06){
-  if(!S || !S.settings.sound) return;
+  if(!S || S.settings.mute || !S.settings.sound) return;
   try{
     AC = AC || new (window.AudioContext||window.webkitAudioContext)();
     const o = AC.createOscillator(), g = AC.createGain();
@@ -63,17 +63,20 @@ let AR_VOICE = null;
 function pickVoice(){
   try{
     const vs = speechSynthesis.getVoices();
-    AR_VOICE = vs.find(v => /ar[-_]?EG/i.test(v.lang)) || vs.find(v => /^ar/i.test(v.lang)) || null;
+    const want = (S && S.settings && S.settings.lang) || 'ar-EG';
+    const norm = v => v.lang.replace('_','-').toLowerCase();
+    AR_VOICE = vs.find(v => norm(v).startsWith(want.toLowerCase())) ||
+               vs.find(v => /^ar/i.test(v.lang)) || null;
   }catch(e){}
 }
 if('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 function speak(text, pers){
-  if(!S || !S.settings.tts || !('speechSynthesis' in window)) return;
+  if(!S || S.settings.mute || !S.settings.tts || !('speechSynthesis' in window)) return;
   try{
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     if(AR_VOICE) u.voice = AR_VOICE;
-    u.lang = 'ar-EG';
+    u.lang = (S.settings.lang || 'ar-EG');
     const p = PERS[pers] || PERS.calm;
     u.pitch = p.pitch; u.rate = p.rate;
     speechSynthesis.speak(u);
@@ -184,17 +187,26 @@ function genMarket(){
 function renderHome(){
   const p = S.player;
   const comp = p.company ? COMPANIES.find(c=>c.id===p.company) : null;
-  topbar($('#home-top'), p.name ? ('أهلاً ' + p.name) : 'حارس', comp ? comp.name + ' • ' + RANKS[p.rank].n : 'بتدوّر على شغل', null);
-
   const body = $('#home-body');
+
   if(!p.name){
+    $('#home-top').innerHTML = '';
     body.innerHTML = `
-      <div class="card" style="display:flex;flex-direction:column;gap:.5rem">
-        <b>قبل ما نبدأ، اسمك إيه؟</b>
-        <div class="tiny muted">هيتكتب على كارنيه الشغل وسجل التوظيف.</div>
-        <input id="name-in" class="btn ghost" style="text-align:right;padding:.6rem;font-size:.9rem" placeholder="اكتب اسمك" maxlength="18">
-        <button class="btn primary" id="name-go">يلا بينا</button>
+      <div class="menu-wrap">
+        <canvas id="menu-gl"></canvas>
+        <div class="menu-shade"></div>
+        <div class="menu-left">
+          <div class="menu-logo"><span class="lg-ico">🛡️</span><span class="lg-txt">حارس</span></div>
+          <div class="menu-tag">محاكاة وظيفة أمن حقيقي</div>
+          <div class="menu-card">
+            <b style="font-size:.8rem">قبل ما نبدأ، اسمك إيه؟</b>
+            <div class="tiny muted" style="margin-bottom:.35rem">هيتكتب على كارنيه الشغل وسجل التوظيف.</div>
+            <input id="name-in" class="menu-input" placeholder="اكتب اسمك" maxlength="18">
+            <button class="btn primary wide" id="name-go">يلا بينا</button>
+          </div>
+        </div>
       </div>`;
+    startMenuGl();
     $('#name-go').onclick = () => {
       const v = ($('#name-in').value||'').trim();
       if(v.length < 2){ toast('اكتب اسم صحيح', 'bad'); return; }
@@ -206,43 +218,88 @@ function renderHome(){
   const nextRank = RANKS[p.rank+1];
   const xpNeed = nextRank ? nextRank.xp : RANKS[RANKS.length-1].xp;
   const pct = nextRank ? Math.round((p.xp / xpNeed) * 100) : 100;
+  const inShift = S.cur && !S.cur.finished && S.cur.visitors && S.cur.done < S.cur.target;
 
+  const primary = inShift
+    ? { id:'hb-continue', ico:'▶️', t:'كمّل الوردية', s:'اليوم ' + S.day + ' — ' + (S.cur.done||0) + '/' + S.cur.target + ' زائر' }
+    : comp
+      ? { id:'hb-work', ico:'🚪', t:'ادخل الشغل', s:'تسجيل حضور وبداية الوردية' }
+      : { id:'hb-jobs', ico:'📋', t:'دوّر على شغل', s:'قدّم في شركة وابدأ مقابلة' };
+
+  $('#home-top').innerHTML = '';
   body.innerHTML = `
-    <div class="card profile-card">
-      <div class="avatar">👮</div>
-      <div style="flex:1;min-width:0">
-        <b style="font-size:1rem">${esc(p.name)}</b>
-        <div class="tiny muted">${comp ? comp.name + ' — ' + RANKS[p.rank].n : 'باحث عن عمل'}</div>
-        <div class="progress" style="margin-top:.3rem"><i style="width:${clamp(pct,2,100)}%"></i></div>
-        <div class="tiny muted" style="margin-top:.15rem">${p.xp} / ${xpNeed} خبرة${nextRank?' — الجاي: '+nextRank.n:''}</div>
+    <div class="menu-wrap">
+      <canvas id="menu-gl"></canvas>
+      <div class="menu-shade"></div>
+
+      <div class="menu-left">
+        <div class="menu-logo"><span class="lg-ico">🛡️</span><span class="lg-txt">حارس</span></div>
+        <div class="menu-tag">${comp ? esc(comp.name) + ' — ' + RANKS[p.rank].n : 'محاكاة وظيفة أمن حقيقي'}</div>
+        <button class="menu-primary" id="${primary.id}">
+          <span class="mp-ico">${primary.ico}</span>
+          <span class="mp-txt"><b>${primary.t}</b><i>${primary.s}</i></span>
+        </button>
+        <div class="menu-secondary">
+          <button id="hb-account"><span>👤</span>الملف الوظيفي</button>
+          <button id="hb-jobs2"><span>🏢</span>سوق الوظائف</button>
+          <button id="hb-settings"><span>⚙️</span>الإعدادات</button>
+          <button id="hb-about"><span>ℹ️</span>عن اللعبة</button>
+        </div>
       </div>
-    </div>
-    <div class="status-strip">
-      <div class="pill">اليوم<b>${S.day}</b></div>
-      <div class="pill">ورديات<b>${p.shifts}</b></div>
-      <div class="pill">إنذارات<b style="color:${p.warnings?'#fca5a5':'#e8eef7'}">${p.warnings}/3</b></div>
-      <div class="pill">تقييم<b>${p.rep}</b></div>
-    </div>
-    <div class="home-grid">
-      ${comp ? `
-        <button class="home-btn big" id="hb-work"><span class="ico">🚪</span><b>ادخل الشغل</b><span>تسجيل حضور وبداية الوردية</span></button>
-      ` : `
-        <button class="home-btn big" id="hb-jobs"><span class="ico">📋</span><b>دوّر على شغل</b><span>قدّم في شركة وابدأ مقابلة</span></button>
-      `}
-      <button class="home-btn" id="hb-jobs2"><span class="ico">🏢</span><b>سوق الوظائف</b><span>${S.market.length} وظيفة متاحة</span></button>
-      <button class="home-btn" id="hb-career"><span class="ico">📁</span><b>السجل الوظيفي</b><span>راتبك وتاريخك</span></button>
-      <button class="home-btn" id="hb-settings"><span class="ico">⚙️</span><b>الإعدادات</b><span>الصوت والميكروفون</span></button>
-      <button class="home-btn" id="hb-help"><span class="ico">💡</span><b>إزاي تلعب</b><span>قواعد الشغل</span></button>
+
+      <div class="menu-right">
+        <div class="menu-card mini-card">
+          <div class="row" style="align-items:center;gap:.4rem">
+            <div class="avatar sm">👮</div>
+            <div style="flex:1;min-width:0">
+              <b style="font-size:.82rem">${esc(p.name)}</b>
+              <div class="tiny muted">${comp ? RANKS[p.rank].n : 'باحث عن عمل'}</div>
+            </div>
+            <span class="tag g">${p.rep}</span>
+          </div>
+          <div class="progress" style="margin-top:.3rem"><i style="width:${clamp(pct,2,100)}%"></i></div>
+          <div class="tiny muted" style="margin-top:.12rem">${p.xp} / ${xpNeed} خبرة${nextRank?' — الجاي: '+nextRank.n:''}</div>
+          <div class="menu-stats">
+            <div><b>${S.day}</b><span>يوم</span></div>
+            <div><b>${p.shifts}</b><span>وردية</span></div>
+            <div><b style="color:${p.warnings?'#fca5a5':'#e8eef7'}">${p.warnings}/3</b><span>إنذار</span></div>
+          </div>
+        </div>
+        <button class="menu-help" id="hb-help">💡 إزاي تلعب</button>
+      </div>
     </div>`;
 
-  if(comp) $('#hb-work').onclick = () => go('entry');
-  else $('#hb-jobs').onclick = () => go('jobs');
-  $('#hb-jobs2').onclick = () => go('jobs');
-  $('#hb-career').onclick = () => go('career');
-  $('#hb-settings').onclick = () => go('settings');
-  $('#hb-help').onclick = showHelp;
+  startMenuGl();
+
+  const bind = (id, fn) => { const el = $('#'+id); if(el) el.onclick = fn; };
+  bind('hb-continue', () => go('desk'));
+  bind('hb-work', () => go('entry'));
+  bind('hb-jobs', () => go('jobs'));
+  bind('hb-jobs2', () => go('jobs'));
+  bind('hb-account', () => go('career'));
+  bind('hb-settings', () => go('settings'));
+  bind('hb-help', () => showHelp());
+  bind('hb-about', () => modal(`
+    <div style="text-align:center">
+      <div style="font-size:2rem">🛡️</div>
+      <b style="font-size:1rem">حارس</b>
+      <div class="tiny muted" style="margin:.3rem 0 .5rem">محاكاة وظيفة حارس أمن — نسخة ${'1.0'}</div>
+      <div class="tiny" style="text-align:right;line-height:1.7">
+        كل الشركات والأسماء والمواعيد في اللعبة خيالية.<br>
+        القرارات بتتقيّم حسب قواعد كل شركة وسجل النظام والكاميرات.<br>
+        التقدم بيتحفظ على جهازك لوحده.
+      </div>
+      <button class="btn primary" style="margin-top:.5rem" onclick="closeModal()">تمام</button>
+    </div>`));
 }
 
+let MENU_GL = false;
+function startMenuGl(){
+  const cv = $('#menu-gl');
+  if(!cv) return;
+  MENU_GL = true;
+  World.preview(cv).then(() => { const f = World._pvFit; if(f) f(); }).catch(()=>{});
+}
 function showHelp(){
   modal(`
     <h3 style="font-size:1.05rem">إزاي تلعب</h3>
@@ -1405,20 +1462,44 @@ function renderCareer(){
 
 /* ================= SETTINGS ================= */
 function renderSettings(){
-  topbar($('#settings-top'), 'الإعدادات', 'الصوت والميكروفون', () => go('home'));
+  topbar($('#settings-top'), 'الإعدادات', 'الصوت واللغة والميكروفون', () => go('home'));
   const st = S.settings;
+  if(st.mute === undefined) st.mute = false;
+  if(!st.lang) st.lang = 'ar-EG';
+  const LANGS = [
+    { id:'ar-EG', name:'عربي — مصري' },
+    { id:'ar-SA', name:'عربي — فصحى' },
+    { id:'en-US', name:'English' }
+  ];
   $('#settings-body').innerHTML = `
-    <div class="card" style="display:flex;flex-direction:column;gap:.45rem">
-      <button class="btn ghost" data-tog="tts">🔊 صوت الشخصيات: <b>${st.tts?'مفتوح':'مقفول'}</b></button>
-      <button class="btn ghost" data-tog="sound">🎵 مؤثرات: <b>${st.sound?'مفتوح':'مقفول'}</b></button>
-      <button class="btn ghost" id="test-voice">🎙️ جرّب الصوت</button>
-      <button class="btn ghost" id="test-mic">🎤 جرّب الميكروفون</button>
+    <div class="set-grid">
+      <div class="card set-col">
+        <b class="set-h">🔊 الصوت</b>
+        <button class="set-row" data-tog="mute"><span>كتم كل الأصوات</span><b>${st.mute?'مقفول':'مفتوح'}</b></button>
+        <button class="set-row" data-tog="tts"><span>صوت الشخصيات</span><b>${st.tts?'مفتوح':'مقفول'}</b></button>
+        <button class="set-row" data-tog="sound"><span>مؤثرات و تنبيهات</span><b>${st.sound?'مفتوح':'مقفول'}</b></button>
+        <div class="row" style="gap:.3rem;margin-top:.3rem">
+          <button class="btn ghost sm" id="test-voice">🎙️ جرّب الصوت</button>
+          <button class="btn ghost sm" id="test-mic">🎤 جرّب الميكروفون</button>
+        </div>
+      </div>
+      <div class="card set-col">
+        <b class="set-h">🌐 لغة الصوت</b>
+        <div class="tiny muted" style="margin-bottom:.3rem">بتتحكم في اللغة اللي الشخصيات بتتكلم بيها.</div>
+        ${LANGS.map(l => `<button class="set-row ${st.lang===l.id?'on':''}" data-lang="${l.id}"><span>${l.name}</span><b>${st.lang===l.id?'مختارة':''}</b></button>`).join('')}
+        <div class="tiny muted" style="margin-top:.35rem;line-height:1.6">نص اللعبة عربي مصري. لو الصوت مش مدعوم على جهازك، الأزرار بتعمل نفس الشغل.</div>
+      </div>
     </div>
-    <div class="card" style="margin-top:.4rem">
-      <div class="tiny muted" style="line-height:1.6">المحادثة بالصوت بتشتغل على كروم للأندرويد. لو الميكروفون مش متاح، استخدم الأزرار — نفس النتيجة.</div>
-    </div>
-    <button class="btn red" id="reset" style="margin-top:auto">🗑️ مسح التقدم والبدء من جديد</button>`;
-  $$('[data-tog]').forEach(b => b.onclick = () => { st[b.dataset.tog] = !st[b.dataset.tog]; save(); renderSettings(); });
+    <button class="btn red" id="reset" style="margin-top:.45rem">🗑️ مسح التقدم والبدء من جديد</button>`;
+  $$('[data-tog]').forEach(b => b.onclick = () => {
+    st[b.dataset.tog] = !st[b.dataset.tog];
+    if(b.dataset.tog === 'mute' && st.mute){ stopSpeak(); }
+    save(); renderSettings();
+  });
+  $$('[data-lang]').forEach(b => b.onclick = () => {
+    st.lang = b.dataset.lang; pickVoice(); save(); renderSettings();
+    speak('أهلاً بيك. دي لغة الصوت الجديدة.', 'calm');
+  });
   $('#test-voice').onclick = () => speak('أهلاً بيك في مكتب الأمن. ممكن أشوف بطاقة حضرتك؟', 'calm');
   $('#test-mic').onclick = () => startMic(t => toast('سمعت: ' + t, 'info', 3000));
   $('#reset').onclick = () => {
