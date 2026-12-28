@@ -26,6 +26,7 @@ function freshState(){
     cur:null,
     logs:{ entries:[], exits:[], incidents:[] },
     history:[],
+    keyLog:{ out:{}, log:[] },
     settings:{ voice:true, tts:true, sound:true },
     seen:false
   };
@@ -730,6 +731,7 @@ function renderDesk(){
   initWorld(c).then(() => {
     const l = $('#scene-loading'); if(l) l.remove();
     bindControls();
+    applyTod();
     if(!q.briefed){
       q.briefed = true;
       World.introWalk(3.0);
@@ -804,11 +806,55 @@ function bindControls(){
   }
 }
 
+
+/* ---------- خزانة المفاتيح ---------- */
+const KEY_LIST = [
+  { id:'k1', n:'البوابة الرئيسية' },
+  { id:'k2', n:'غرفة المراقبة' },
+  { id:'k3', n:'المخزن' },
+  { id:'k4', n:'غرفة السيرفر' },
+  { id:'k5', n:'المكتب الإداري' }
+];
+function openKeys(){
+  if(!S.keyLog) S.keyLog = { out:{}, log:[] };
+  const kl = S.keyLog;
+  const now = () => fmtClock(S.cur ? S.cur.clock : 480);
+  const rows = KEY_LIST.map(k => {
+    const h = kl.out[k.id];
+    return `<div class="krow">
+      <button class="btn ${h?'blue':'green'} kbtn" data-key="${k.id}">${h?'إرجاع':'استلام'}</button>
+      <div class="kname">${esc(k.n)}</div>
+      <div class="kstate ${h?'out':''}">${h ? esc(h.t) : 'متاح'}</div>
+    </div>`;
+  }).join('');
+  const logs = (kl.log||[]).slice(-6).reverse().map(e =>
+    `<div class="klog">${esc(e.t)} • ${esc(e.who)} • ${esc(e.act)} ${esc(e.key)}</div>`).join('')
+    || '<div class="klog muted">مفيش حركة لسه</div>';
+  const m = modal(`
+    <div class="mrow"><b>خزانة المفاتيح</b><span class="tiny muted">${now()}</span></div>
+    <div class="klist">${rows}</div>
+    <div class="tiny muted">سجل الحركة</div>
+    <div class="klogs">${logs}</div>
+    <button class="btn ghost wide" id="k-close">قفل الخزانة</button>
+  `);
+  m.querySelector('#k-close').onclick = () => { closeModal(); };
+  m.querySelectorAll('[data-key]').forEach(b => {
+    b.onclick = () => {
+      const k = KEY_LIST.find(x => x.id === b.dataset.key);
+      const who = S.player.name || 'الحارس';
+      if(kl.out[k.id]){ delete kl.out[k.id]; kl.log.push({ t:now(), who, act:'رجّع', key:k.n }); toast('رجّعت مفتاح ' + k.n, 'good', 1500); }
+      else { kl.out[k.id] = { n:who, t:now() }; kl.log.push({ t:now(), who, act:'استلم', key:k.n }); toast('استلمت مفتاح ' + k.n, 'info', 1500); }
+      save(); openKeys();
+    };
+  });
+}
+
 function doInteract(){
   if(!World.ready || !World.ok){ return; }
   const z = World.nearestZone();
   if(!z){ toast('مفيش حاجة قريبة منك', 'info', 1400); return; }
   if(z.id === 'cam'){ stopSpeak(); go('cctv'); return; }
+  if(z.id === 'keys'){ openKeys(); return; }
   if(z.id === 'gate'){
     if(World._visitorGateCb){
       const cb = World._visitorGateCb; World._visitorGateCb = null;
@@ -844,6 +890,10 @@ async function initWorld(c){
     if(w) w.insertAdjacentHTML('beforeend',
       `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8fa2bb;font-size:.8rem">المكان مش بيتعرض على الجهاز ده</div>`);
   }
+}
+
+function applyTod(){
+  try{ if(World.ready && World.ok && S.cur && World.setTimeOfDay) World.setTimeOfDay(S.cur.clock); }catch(e){}
 }
 
 function resumeVisitor(){
@@ -1066,6 +1116,7 @@ function decide(action){
   paintActions();
   q.clock += 14 + rnd(0,6);
   const cl = $('#hud-clock'); if(cl) cl.textContent = fmtClock(q.clock);
+  applyTod();
 
   // أحداث الكاميرات
   q.camEvents.forEach(e => {
@@ -1206,6 +1257,7 @@ function handleCam(action){
     S.logs.incidents.push({ d:S.day, t:fmtClock(q.clock), who:'كاميرات', what:ev.text + ' — ' + ev.bad });
   }
   q.clock += 6;
+  applyTod();
   save();
   renderCCTV();
 }
