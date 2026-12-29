@@ -221,8 +221,7 @@ const SCREENS = {
   cctv: () => { show('scr-cctv'); renderCCTV(); },
   review: () => { show('scr-review'); renderReview(); },
   career: () => { show('scr-career'); renderCareer(); },
-  settings: () => { show('scr-settings'); renderSettings(); },
-  walk: (opts) => { show('scr-walk'); startWalk(opts); }
+  settings: () => { show('scr-settings'); renderSettings(); }
 };
 function go(name, arg){ if(SCREENS[name]) SCREENS[name](arg); save(); }
 
@@ -1108,7 +1107,18 @@ function paintActions(){
   const box = $('#desk-actions');
   if(!box) return;
   const v = DESK.v;
-  if(!v){ box.innerHTML = `<button class="btn primary wide" id="next-v">الزائر الجاي</button>`;
+  if(!v){
+    const q = S.cur, acc = q.stats.correct + q.stats.wrong + q.stats.partial;
+    const pct = acc ? Math.round((q.stats.correct/acc)*100) : 0;
+    const last = q.log.length ? q.log[q.log.length-1] : null;
+    box.innerHTML = `<button class="btn primary wide" id="next-v">الزائر الجاي</button>
+      <div class="wait-card">
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">زوار النهاردة</span><b class="tiny">${q.done} من ${q.target}</b></div>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">دقة القرار</span><b class="tiny">${pct}%</b></div>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">حوادث</span><b class="tiny">${q.stats.incidents}</b></div>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">آخر قرار</span><b class="tiny">${last ? esc(last.n) + ' — ' + RESULT_LABEL[last.act] : '—'}</b></div>
+        <div class="tiny muted" style="margin-top:.2rem;line-height:1.5">راجع المواعيد والتصاريح من الكمبيوتر قبل ما الزائر يوصل.</div>
+      </div>`;
     $('#next-v').onclick = () => startVisitors(); return; }
   const done = v.resolved;
   const camBtn = (v.cam && !v.cam.checked)
