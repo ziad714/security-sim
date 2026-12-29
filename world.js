@@ -1209,7 +1209,8 @@ const World = {
     const idle = this.clips && this.clips.idle ? (this.visitorMixer && this.visitorMixer.clipAction(this.clips.idle)) : null;
     if(idle) idle.stop();
     if(walk) walk.reset().play();
-    this.pathWalk([{x:p.x,z:p.z},{x:3.2,z:1.55},{x:5.4,z:1.7},{x:6.6,z:1.7},{x:8.6,z:1.7}], 1.7, () => {
+    // VEXIT2: الخروج مشية سريعة من غير لفّة، عشان الزائر التالي ميستناش طويل
+    this.pathWalk([{x:p.x,z:p.z},{x:2.6,z:1.1},{x:5.0,z:1.6},{x:6.8,z:1.7},{x:8.6,z:1.7}], 2.8, () => {
       if(walk) walk.stop();
       this.visitorGroup.visible = false;
       if(cb) cb();
