@@ -1291,6 +1291,7 @@ function advance(){
   const q = S.cur;
   q.done++;
   DESK.v = null;
+  save();
   paintDots();
   if(q.done >= q.target){ endShift(); return; }
   if(q.done === Math.ceil(q.target/2) && !q.stats.breakTaken){
