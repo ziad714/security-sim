@@ -802,18 +802,35 @@ const World = {
     return [Math.min(4.55-m, Math.max(-4.55+m, x)), Math.min(4.15-m, Math.max(-4.15+m, z))];
   },
   // اختار زاوية كاميرا بتبعد عن الحيطة بدل ما تطلع فوق دماغ اللاعب
+  // مفيش حد واقف بين الكاميرا واللاعب
+  segClear(x, z, gx, gz){
+    const dx = gx - x, dz = gz - z;
+    const L2 = dx*dx + dz*dz || 1;
+    for(const n of (this.npcs || [])){
+      const px = n.root.position.x, pz = n.root.position.z;
+      if(Math.hypot(px - gx, pz - gz) < 1.0) continue;
+      let t = ((px - x)*dx + (pz - z)*dz) / L2;
+      t = Math.max(0, Math.min(1, t));
+      if(t < .1 || t > .95) continue;
+      const d = Math.hypot(px - (x + t*dx), pz - (z + t*dz));
+      if(d < .9) return false;
+    }
+    return true;
+  },
   pickCam(gx, gz, yaw, dist){
     // بندور على أبعد مكان فاضي حوالين اللاعب، ونلف بالكاميرا على الحيطة
     // بدل ما نرفعها فوق دماغه
     const offs = [0, .4, -.4, .8, -.8, 1.15, -1.15, 1.5, -1.5, 1.9, -1.9, 2.4, -2.4, 3.14];
-    let best = null;
+    let best = null, clear = null;
     for(const o of offs){
       const [x, z] = this.clampCam(gx - Math.sin(yaw + o) * dist, gz - Math.cos(yaw + o) * dist);
       const h = Math.hypot(x - gx, z - gz);
       if(!best || h > best.h + .001) best = { x, z, h };
-      if(h >= Math.min(3.2, dist - .4)) return { x, z, h };
+      const ok = this.segClear(x, z, gx, gz);
+      if(ok && (!clear || h > clear.h + .001)) clear = { x, z, h };
+      if(ok && h >= Math.min(3.2, dist - .4)) return { x, z, h };
     }
-    return best;
+    return (clear && clear.h > 2.4) ? clear : best;
   },
   updateCam(dt){
     const g = this.guard; if(!g) return;
@@ -841,7 +858,9 @@ const World = {
     } else {
       const c = this.pickCam(g.position.x, g.position.z, yaw, dist);
       tx = c.x; tz = c.z;
-      ty = EYE; lookY = 1.15; wantFov = 55;
+      ty = EYE; lookY = 1.32;
+      // لو المكان زنقة والكاميرا قربت، نوسّع الزاوية شوية عشان الجسم كله يبان
+      wantFov = c.h < 3.2 ? 68 : 55;
     }
     const k = Math.min(1, dt*7);
     this.camera.position.x += (tx - this.camera.position.x) * k;
