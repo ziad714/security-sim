@@ -261,9 +261,11 @@ const World = {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,1.05,10), gateMat);
       post.position.set(x, .52, z); S.add(post);
     });
+    this.gateArms = [];
     for(let i=0;i<3;i++){
       const arm = new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.5), gateMat);
       arm.position.set(8.45, 1.0, 1.7); arm.rotation.y = i*Math.PI/1.5; S.add(arm);
+      this.gateArms.push(arm);
     }
     const gateLamp = new THREE.Mesh(new THREE.SphereGeometry(.06,10,10),
       new THREE.MeshStandardMaterial({ color:0x18c07a, emissive:0x18c07a, emissiveIntensity:2 }));
@@ -279,6 +281,7 @@ const World = {
     const camDoor = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.1, .1),
       new THREE.MeshStandardMaterial({ color:0x27333f, roughness:.6, metalness:.3 }));
     camDoor.position.set(-3.3, 1.05, -4.3); S.add(camDoor);
+    this.camDoor = camDoor;
     const camFrame = new THREE.Mesh(new THREE.BoxGeometry(1.16, 2.24, .06),
       new THREE.MeshStandardMaterial({ color:0x3c4c5c, roughness:.5, metalness:.5 }));
     camFrame.position.set(-3.3, 1.08, -4.34); S.add(camFrame);
@@ -965,6 +968,36 @@ const World = {
     }
     return true;
   },
+  // أبواب إلكترونية: البوابة الدوّارة وباب غرفة المراقبة
+  updateDoors(dt){
+    const nearGate = (q) => Math.abs(q.x - 8.45) < 1.5 && q.z > .6 && q.z < 2.8;
+    let gateOn = false;
+    if(this.guard && nearGate(this.guard.position)) gateOn = true;
+    if(!gateOn) for(const c of this.chars()){ if(nearGate(c.position)){ gateOn = true; break; } }
+    this._gateSpin = (this._gateSpin || 0) + (gateOn ? dt * 2.4 : 0);
+    if(this.gateArms){
+      this.gateArms.forEach((arm, i) => { arm.rotation.y = i*Math.PI/1.5 + this._gateSpin; });
+    }
+    if(this.gateLamp){
+      const c = gateOn ? 0x18c07a : 0xd9a521;
+      this.gateLamp.material.color.setHex(c);
+      this.gateLamp.material.emissive.setHex(c);
+    }
+    if(this.camDoor){
+      let open = false;
+      if(this.guard && Math.hypot(this.guard.position.x + 3.3, this.guard.position.z + 3.7) < 1.6) open = true;
+      if(!open) for(const c of this.chars()){
+        if(Math.hypot(c.position.x + 3.3, c.position.z + 3.7) < 1.6){ open = true; break; }
+      }
+      const tgt = open ? 1 : 0;
+      this._doorT = (this._doorT || 0) + (tgt - (this._doorT || 0)) * Math.min(1, dt * 3.2);
+      this.camDoor.position.x = -3.3 + this._doorT * 1.04;
+      if(this.camDoorLight){
+        const c = this._doorT > .45 ? 0x22c55e : 0x38bdf8;
+        this.camDoorLight.color.setHex(c);
+      }
+    }
+  },
   updateCam(dt){
     const g = this.guard; if(!g) return;
     if(this._fwdInput){
@@ -1231,6 +1264,7 @@ const World = {
       // حركة الزائر على مسار
       this.updatePath();
       this.updateNpcs(dt);
+      this.updateDoors(dt);
       // تحكم اللاعب + كاميرا التتبع
       if(this.thirdPerson) this.updatePlayer(dt);
       if(this._movingNow){
