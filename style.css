@@ -194,7 +194,7 @@ h1,h2,h3,h4,p{margin:0}
 
 /* desk lower panel */
 .desk-panel{display:grid;grid-template-columns:1.05fr .95fr;gap:.4rem;padding:.35rem .45rem .45rem;background:linear-gradient(180deg,rgba(8,13,21,.96),rgba(5,9,15,1));border-top:1px solid rgba(245,185,66,.16);z-index:6;min-height:0}
-.dialogue{background:rgba(255,255,255,.035);border-radius:.7rem;padding:.35rem .5rem;font-size:.72rem;line-height:1.4;overflow:hidden;display:flex;flex-direction:column;gap:.15rem}
+.dialogue{background:rgba(255,255,255,.035);border-radius:.7rem;padding:.35rem .5rem;font-size:.72rem;line-height:1.4;overflow:hidden;display:flex;flex-direction:column;gap:.15rem;min-height:2.7rem}
 .dialogue .line{opacity:.92}
 .dialogue .line.me{color:#93c5fd}
 .dialogue .line.sys{color:#f5c563;font-size:.66rem}
@@ -329,7 +329,7 @@ table.grid td{padding:.28rem .3rem;border-bottom:1px solid rgba(255,255,255,.05)
   .desk-panel{grid-column:2;grid-row:2;grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:.3rem}
   .desk-actions{grid-template-columns:repeat(2,1fr);gap:.25rem}
   .desk-actions .btn{font-size:.6rem;padding:.3rem .3rem}
-  .dialogue{font-size:.62rem;max-height:38%}
+  .dialogue{font-size:.62rem;max-height:38%;min-height:2.7rem}
 }
 
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;z-index:1}
