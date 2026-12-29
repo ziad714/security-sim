@@ -831,9 +831,10 @@ const World = {
     if(inCorr){
       // جوه الكوريدور: الكاميرا تقعد في الممر نفسه على محوره الطويل،
       // لأن ورا الضهر على المحور القصير بيخليها تطلع في الأوضة والحيطة تحجب اللاعب
-      const dLo = g.position.x - 4.7, dHi = 8.8 - g.position.x;
+      // الكاميرا ما تخرجش من بق الممر، وإلا حيطة الباب تحجب اللاعب
+      const dLo = g.position.x - 5.15, dHi = 8.8 - g.position.x;
       tx = (dLo >= dHi)
-        ? Math.max(4.7, g.position.x - 3.2)
+        ? Math.max(5.15, g.position.x - 3.2)
         : Math.min(8.8, g.position.x + 3.2);
       tz = 1.72;   // نص عرض الممر بالظبط، عشان عمود البوابة ما يحجبش الكاميرا
       ty = EYE; lookY = 1.2; wantFov = 62;
