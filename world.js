@@ -736,6 +736,8 @@ const World = {
       }
       n.root.position.x = nx;
       n.root.position.z = nz;
+      n._st = (n._st || 0) + dt;   // SND1: خطوات الموظفين — مسموعة على قد القرب بس
+      if(n._st > 0.52){ n._st = 0; if(window.sfxAt) window.sfxAt('step', n.root.position.x, n.root.position.z); }
       const target = Math.atan2(dx, dz);
       let a = target - n.root.rotation.y;
       while(a > Math.PI) a -= Math.PI*2;
@@ -1006,11 +1008,14 @@ const World = {
       this.gateLamp.material.color.setHex(c);
       this.gateLamp.material.emissive.setHex(c);
     }
+    if(this._gateSnd === undefined) this._gateSnd = gateOn;   // SND1: كليك البوابة لما تفتح/تقفل
+    else if(gateOn !== this._gateSnd){ this._gateSnd = gateOn; if(window.sfxAt) window.sfxAt('gate', 8.45, 1.7); }
     if(this.camDoor){
       let open = false;
-      if(this.guard && Math.hypot(this.guard.position.x + 3.3, this.guard.position.z + 3.7) < 1.6) open = true;
+      // SND1: مدى الباب اتضيّق لـ1.05م — كان بيفضل مفتوح بسبب المشرف اللي واقف على 1.5م
+      if(this.guard && Math.hypot(this.guard.position.x + 3.3, this.guard.position.z + 3.7) < 1.05) open = true;
       if(!open) for(const c of this.chars()){
-        if(Math.hypot(c.position.x + 3.3, c.position.z + 3.7) < 1.6){ open = true; break; }
+        if(Math.hypot(c.position.x + 3.3, c.position.z + 3.7) < 1.05){ open = true; break; }
       }
       const tgt = open ? 1 : 0;
       this._doorT = (this._doorT || 0) + (tgt - (this._doorT || 0)) * Math.min(1, dt * 3.2);
@@ -1019,6 +1024,10 @@ const World = {
         const c = this._doorT > .45 ? 0x22c55e : 0x38bdf8;
         this.camDoorLight.color.setHex(c);
       }
+      // SND1: صوت الشباك وهو بيفتح ويقفل
+      const dOpen = this._doorT > .25;
+      if(this._doorSnd === undefined) this._doorSnd = dOpen;
+      else if(dOpen !== this._doorSnd){ this._doorSnd = dOpen; if(window.sfxAt) window.sfxAt('door', -3.3 + this._doorT*1.04, -3.7); }
     }
   },
   updateCam(dt){
@@ -1181,6 +1190,8 @@ const World = {
     this.visitorGroup.add(root);
     this.visitorGroup.visible = true;
     this.visitor = root;
+    // SND1: جرس البوابة + صوت اللاسلكي لما زائر يوصل
+    if(window.sfxAt){ window.sfxAt('chime', gx, gz); setTimeout(()=>{ if(window.sfxAt) window.sfxAt('radio', gx, gz); }, 430); }
     const mixer = made.mixer || new THREE.AnimationMixer(root);
     this.visitorMixer = mixer;
     const walk = this.clips && this.clips.walk ? mixer.clipAction(this.clips.walk) : null;
@@ -1295,7 +1306,9 @@ const World = {
       if(this.thirdPerson) this.updatePlayer(dt);
       if(this._movingNow){
         this._stepT = (this._stepT||0) + dt;
-        if(this._stepT > 0.44){ this._stepT = 0; if(window.sfxStep) window.sfxStep(); }
+        if(this._stepT > 0.44){ this._stepT = 0;   // SND1: خطوة اللاعب بصوت في مكانها
+          if(window.sfxAt && this.guard) window.sfxAt('step', this.guard.position.x, this.guard.position.z);
+          else if(window.sfxStep) window.sfxStep(); }
       } else this._stepT = 0.34;
 
       // كارت الهوية
