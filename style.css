@@ -560,7 +560,7 @@ table.grid td{padding:.28rem .3rem;border-bottom:1px solid rgba(255,255,255,.05)
 /* ===== UI2: شاشة تقرير الوردية في الوضع الطولي — كانت صغيرة ووسط فراغ ===== */
 @media (max-aspect-ratio: 1/1){
   #review-body{ padding:.6rem .7rem; justify-content:center; }
-  .review-card{ margin:0 auto; width:100%; min-height:100%; justify-content:space-between; gap:.5rem; padding:.7rem .8rem; }
+  .review-card{ margin:0 auto; width:100%; min-height:100%; justify-content:flex-start; gap:.6rem; padding:.7rem .8rem; }
   .rv-top b{ font-size:1.1rem; }
   .rv-top .tiny{ font-size:.72rem; }
   .rv-score b{ font-size:2.2rem; }
@@ -571,5 +571,5 @@ table.grid td{padding:.28rem .3rem;border-bottom:1px solid rgba(255,255,255,.05)
   .rv-money b{ font-size:.9rem; }
   .rv-money .tot b{ font-size:1.05rem; }
   .rv-comment{ font-size:.85rem; }
-  #rev-next{ min-height:46px; font-size:.95rem; margin-top:.35rem; }
+  #rev-next{ min-height:46px; font-size:.95rem; margin-top:auto; }
 }
