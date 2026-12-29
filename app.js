@@ -382,7 +382,7 @@ function renderHome(){
             <span class="tag g">${p.rep}</span>
           </div>
           <div class="progress" style="margin-top:.3rem"><i style="width:${clamp(pct,2,100)}%"></i></div>
-          <div class="tiny muted" style="margin-top:.12rem">خبرة ${p.xp} من ${xpNeed}${nextRank?' — الجاي: '+nextRank.n:''}</div>
+          <div class="tiny muted" style="margin-top:.12rem;line-height:1.35">خبرة ${p.xp} من ${xpNeed}${nextRank?'<br>الجاي: '+nextRank.n:''}</div>
           <div class="menu-stats">
             <div><b>${S.day}</b><span>يوم</span></div>
             <div><b>${p.shifts}</b><span>وردية</span></div>
