@@ -616,14 +616,14 @@ function buildShift(){
   const appts = [], emps = [], watch = [], permits = [];
   visitorList.forEach((v,i) => {
     if(v.appt) appts.push({ name:v.appt.name, time:v.appt.time, host:v.appt.host, dept:v.appt.dept, day:v.appt.day, ref:'AP-' + (2100+i) });
-    if(v.employee) emps.push({ name:v.name, id:'EMP-' + rnd(1000,9999), dept:v.appt?v.appt.dept:pick(DEPTS), badge:v.badgeExp||'2027-06-30', status: v.badgeExpired?'منتهية':'سارية' });
+    if(v.employee) emps.push(empRec({ name:v.name, dept:v.appt?v.appt.dept:pick(DEPTS), badge:v.badgeExp||'2027-06-30', status: v.badgeExpired?'منتهية':'سارية' }));
     if(v.watch) watch.push({ name:v.name, reason:pick(['محاولة دخول بدون تصريح','إخلال بأمن المكان','شكوى من موظف','بلاغ سابق من الأمن']), date:'2026-11-1' + rnd(0,9) });
     if(v.permit) permits.push({ name:v.name, zone:pick(c.zones), exp:v.permitExpired?'2026-12-10':'2027-03-31', status:v.permitExpired?'منتهي':'ساري', ref:'PR-' + rnd(300,999) });
   });
   // سجلات إضافية عشان النظام يبان حقيقي
   for(let i=0;i<5;i++){
     appts.push({ name:pick(FIRST_M)+' '+pick(LAST), time:pad(rnd(8,15))+':'+pick(['00','15','30','45']), host:pick(HOSTS), dept:pick(DEPTS), day:'اليوم', ref:'AP-' + rnd(2200,2999) });
-    emps.push({ name:pick(FIRST_M)+' '+pick(LAST), id:'EMP-' + rnd(1000,9999), dept:pick(DEPTS), badge:'2027-0'+rnd(1,9)+'-15', status:'سارية' });
+    emps.push(empRec({ name:pick(FIRST_M)+' '+pick(LAST), dept:pick(DEPTS), badge:'2027-0'+rnd(1,9)+'-15', status:'سارية' }));
   }
   S.cur.data = { appts: shuffle(appts), emps: shuffle(emps), watch, permits };
   // رسائل داخلية + طلبات موافقة حقيقية للوردية
@@ -648,6 +648,41 @@ function buildShift(){
       state:'pending', right:'reject' }
   ];
   save();
+}
+
+const EMP_ROLES = ['موظف استقبال','محاسب','مهندس شبكات','مشرف إدارة','سكرتير تنفيذي','مسؤول مشتريات','محلل مالي'];
+const EMP_ZONES = ['اللوبي','الدور التاني','الدور التالت','الأرشيف','المعمل','غرفة الاجتماعات'];
+const EMP_ANSWERS = [
+  'أيوة معاك، في إيه؟',
+  'أنا في الدور التاني دلوقتي، خليه يستنى ٥ دقايق وأنا نازل.',
+  'الموضوع ده مش معايا، كلم المشرف م. حسن.',
+  'أنا مش في المكتب، هكون هناك الساعة ١٠.',
+  'الزائر ده جاي عليا، خلاص دخّله.'
+];
+const EMP_REPLIES = [
+  'تمام، هبعت حد ينزل يستقبله.',
+  'مافيش حد باسم ده عندي، راجع الموعد تاني.',
+  'أنا في اجتماع، هرد عليك بعد نص ساعة.',
+  'البطاقة بتاعتي مجددة من أسبوع، راجع النظام.',
+  'شكرًا على التنبيه، هتصرف.'
+];
+function empRec(o){
+  return { name:o.name, id:o.id || ('EMP-' + rnd(1000,9999)), dept:o.dept || pick(DEPTS),
+    badge:o.badge || ('2027-0' + rnd(1,9) + '-15'), status:o.status || 'سارية',
+    role:pick(EMP_ROLES), ext:'2' + rnd(100,899), shift:pick(['صباحي ٨–٤','مسائي ٢–١٠']),
+    hired:2018 + rnd(0,7), zones:shuffle(EMP_ZONES).slice(0,3), called:false, escalated:false };
+}
+function empMoves(e){
+  const nm = e && e.name;
+  return { en:(S.logs.entries||[]).filter(x=>x.who===nm), ex:(S.logs.exits||[]).filter(x=>x.who===nm) };
+}
+function empState(e){
+  const m = empMoves(e);
+  const tin = m.en.filter(x=>x.d===S.day).map(x=>x.t).sort().pop();
+  const tout = m.ex.filter(x=>x.d===S.day).map(x=>x.t).sort().pop();
+  if(tin && (!tout || tin > tout)) return { inside:true, txt:'جوه المبنى من ' + tin };
+  if(tout) return { inside:false, txt:'خرج الساعة ' + tout };
+  return { inside:false, txt:'لسه ما سجّلش دخول النهاردة' };
 }
 
 function makeCamEvents(c, n){
@@ -1502,7 +1537,7 @@ function renderComputer(app){
         <div class="os-clock">${fmtClock(q?q.clock:480)}</div>
       </div>
     </div>`;
-  $$('[data-os]').forEach(b => b.onclick = () => { OS.page = 0; go('computer', b.dataset.os); });
+  $$('[data-os]').forEach(b => b.onclick = () => { OS.page = 0; OS.search = ''; go('computer', b.dataset.os); });
   $('#os-close').onclick = () => go('desk');
   bindOs();
   dragWindow();
@@ -1568,14 +1603,19 @@ function osBody(app){
         ${D.watch.length?`<div class="tiny" style="color:#fca5a5;margin-top:.2rem">⚠️ على قائمة الممنوعين: ${D.watch.map(w=>esc(w.name)).join('، ')}</div>`:''}`;
     }
     case 'employees': {
-      const list = D.emps.slice(p*per, p*per+per);
-      return `<div class="tiny muted">اضغط على أي موظف تشوف ملفه</div>
-        ${list.map((e,i) => `<button class="emp-row" data-emp="${p*per+i}">
+      const all0 = D.emps || [];
+      const expired = all0.filter(e=>e.status!=='سارية').length;
+      const term = (OS.search||'').trim().toLowerCase();
+      const all = term ? all0.filter(e => (e.name+' '+e.id+' '+e.dept+' '+(e.role||'')).toLowerCase().includes(term)) : all0;
+      const list = all.slice(p*per, p*per+per);
+      return `<div class="tiny muted">${all0.length} موظف • ${expired} بطاقة منتهية — اضغط على أي موظف تشوف ملفه</div>
+        <input id="emp-q" class="emp-search" value="${esc(OS.search||'')}" placeholder="دور بالاسم أو رقم الموظف">
+        ${list.map(e => `<button class="emp-row" data-emp="${all0.indexOf(e)}">
             <span class="emp-av">${esc((e.name||'؟')[0])}</span>
-            <span class="emp-main"><b>${esc(e.name)}</b><i>${esc(e.id)} • ${esc(e.dept)}</i></span>
+            <span class="emp-main"><b>${esc(e.name)}</b><i>${esc(e.id)} • ${esc(e.dept)} • ${esc(e.role||'')}</i></span>
             <span class="tag ${e.status==='سارية'?'g':'r'}">${esc(e.status)}</span>
-          </button>`).join('') || '<div class="tiny muted">مفيش موظفين</div>'}
-        ${pagerHTML(D.emps.length, per)}`;
+          </button>`).join('') || '<div class="tiny muted">مفيش نتايج للبحث</div>'}
+        ${pagerHTML(all.length, per)}`;
     }
     case 'permits': {
       const rows = D.permits.map(e => [e.name, e.zone, e.exp, e.status, e.ref]);
@@ -1666,26 +1706,104 @@ function osBody(app){
   return '';
 }
 
+function empFile(e){
+  if(!e) return;
+  const st = empState(e), mv = empMoves(e);
+  const moves = [...mv.en.map(x=>({d:x.d,t:x.t,dir:'دخول'})), ...mv.ex.map(x=>({d:x.d,t:x.t,dir:'خروج'}))]
+    .slice(-3).reverse();
+  modal(`
+    <div class="row" style="gap:.45rem;align-items:center">
+      <div class="emp-av" style="width:1.9rem;height:1.9rem;font-size:.85rem">${esc((e.name||'؟')[0])}</div>
+      <div style="flex:1;min-width:0"><b style="font-size:.82rem">${esc(e.name)}</b>
+        <div class="tiny muted">${esc(e.id)} • ${esc(e.dept)}</div></div>
+      <span class="tag ${e.status==='سارية'?'g':'r'}">${esc(e.status)}</span>
+      <button class="btn ghost sm" id="emp-close" style="padding:.1rem .4rem">✕</button>
+    </div>
+    <div class="card" style="padding:.35rem .45rem;display:flex;flex-direction:column;gap:.1rem">
+      <div class="row" style="justify-content:space-between"><span class="tiny muted">المسمى</span><b class="tiny">${esc(e.role||'—')}</b></div>
+      <div class="row" style="justify-content:space-between"><span class="tiny muted">التحويلة</span><b class="tiny">${esc(e.ext||'—')}</b></div>
+      <div class="row" style="justify-content:space-between"><span class="tiny muted">الوردية</span><b class="tiny">${esc(e.shift||'—')}</b></div>
+      <div class="row" style="justify-content:space-between"><span class="tiny muted">البطاقة تنتهي</span><b class="tiny">${esc(e.badge)}</b></div>
+      <div class="row" style="justify-content:space-between"><span class="tiny muted">المناطق المسموحة</span><b class="tiny" style="max-width:62%;text-align:left">${esc((e.zones||[]).join('، ')||'—')}</b></div>
+    </div>
+    <div class="tiny" style="color:${st.inside?'#6ee7b7':'#93c5fd'}">${st.inside?'🟢':'⚪'} ${esc(st.txt)}</div>
+    <div class="tiny muted">اتعيّن ${esc(e.hired||'—')} • ${moves.length?('آخر حركة '+esc(moves[0].t+' '+moves[0].dir)):'مفيش حركة مسجلة'}</div>
+    ${e.status!=='سارية'?`<div class="tiny" style="color:#fca5a5">بطاقة منتهية — أي دخول بيتصعّد للمشرف.</div>`:''}
+    <div class="row" style="gap:.3rem">
+      <button class="btn green sm" id="emp-call">☎️ اتصل</button>
+      <button class="btn ghost sm" id="emp-msg">✉️ رسالة</button>
+      ${e.status!=='سارية'?`<button class="btn red sm" id="emp-esc">🚨 تصعيد</button>`:''}
+    </div>`);
+  $('#emp-close').onclick = () => closeModal();
+  $('#emp-call').onclick = () => empCall(e);
+  $('#emp-msg').onclick = () => empMessage(e);
+  const escB = $('#emp-esc');
+  if(escB) escB.onclick = () => empEscalate(e);
+}
+
+function empCall(e){
+  if(!S.cur) return;
+  S.cur.clock += 2;
+  S.cur.msgs = S.cur.msgs || [];
+  const t = fmtClock(S.cur.clock), answered = Math.random() > 0.22;
+  if(answered){
+    S.cur.msgs.push({ id:'c'+Date.now(), from:e.name, t, read:false, kind:'info',
+      text:'(مكالمة) ' + pick(EMP_ANSWERS) });
+    toast('المكالمة وصلت — ' + e.name + ' رد', 'good');
+    line('sys', '☎️ اتصلت بـ ' + e.name + ' — رد');
+  } else {
+    S.cur.msgs.push({ id:'c'+Date.now(), from:e.name, t, read:false, kind:'info',
+      text:'(مكالمة) مردش — التحويلة ' + (e.ext||'—') + ' رنّت ومحدش رد.' });
+    toast(e.name + ' مردش على التحويلة ' + (e.ext||''), 'bad');
+    line('sys', '☎️ ' + e.name + ' مردش على التحويلة ' + (e.ext||''));
+  }
+  e.called = true;
+  save(); renderComputer(); empFile(e);
+}
+
+function empMessage(e){
+  if(!S.cur) return;
+  modal(`<b style="font-size:.85rem">رسالة لـ ${esc(e.name)}</b>
+    <input id="em-t" class="emp-search" placeholder="اكتب رسالتك">
+    <div class="row" style="gap:.3rem"><button class="btn primary sm" id="em-ok">ابعت</button>
+      <button class="btn ghost sm" id="em-cancel">إلغاء</button></div>`);
+  $('#em-cancel').onclick = () => empFile(e);
+  $('#em-ok').onclick = () => {
+    const txt = ($('#em-t').value || '').trim();
+    if(!txt){ toast('اكتب رسالة الأول', 'bad'); return; }
+    S.cur.msgs = S.cur.msgs || [];
+    S.cur.msgs.push({ id:'o'+Date.now(), from:'إنت', t:fmtClock(S.cur.clock), read:true, kind:'info', text:txt });
+    toast('الرسالة اتبعتت', 'good'); save(); renderComputer(); empFile(e);
+    setTimeout(() => {
+      if(!S.cur || S.cur.finished) return;
+      S.cur.msgs.push({ id:'r'+Date.now(), from:e.name, t:fmtClock(S.cur.clock), read:false, kind:'info', text:pick(EMP_REPLIES) });
+      toast('رد جديد من ' + e.name, 'info');
+      save(); if(OS.app === 'messages') renderComputer();
+    }, 3500);
+  };
+}
+
+function empEscalate(e){
+  if(!S.cur) return;
+  const t = fmtClock(S.cur.clock);
+  S.cur.msgs = S.cur.msgs || [];
+  S.logs.incidents.push({ d:S.day, t, who:e.name, what:'بطاقة منتهية (' + e.badge + ') — تصعيد للمشرف' });
+  S.cur.msgs.push({ id:'s'+Date.now(), from:'المشرف م. حسن', t, read:false, kind:'info',
+    text:'استلمت التصعيد بخصوص ' + e.name + ' — البطاقة منتهية من ' + e.badge + '. مفيش دخول غير بتصريح مؤقت من الـ HR.' });
+  e.escalated = true;
+  S.player.xp += 6;
+  toast('اتصعّد للمشرف — اتسجل في الحوادث', 'good');
+  line('sys', '🚨 تصعيد بطاقة ' + e.name + ' للمشرف');
+  save(); renderComputer(); empFile(e);
+}
+
 function bindOs(){
-  $$('[data-emp]').forEach(b => b.onclick = () => {
-    const e = (S.cur.data.emps||[])[+b.dataset.emp];
-    if(!e) return;
-    const mine = (S.logs.entries||[]).filter(x => x.who === e.name).slice(-3);
-    modal(`
-      <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.4rem">
-        <div class="avatar sm">${esc((e.name||'؟')[0])}</div>
-        <div><b style="font-size:.9rem">${esc(e.name)}</b><div class="tiny muted">${esc(e.id)} — ${esc(e.dept)}</div></div>
-        <div style="flex:1"></div>
-        <span class="tag ${e.status==='سارية'?'g':'r'}">${esc(e.status)}</span>
-      </div>
-      <div class="card" style="padding:.45rem;display:flex;flex-direction:column;gap:.2rem">
-        <div class="row" style="justify-content:space-between"><span class="tiny muted">انتهاء البطاقة</span><b>${esc(e.badge)}</b></div>
-        <div class="row" style="justify-content:space-between"><span class="tiny muted">الإدارة</span><b>${esc(e.dept)}</b></div>
-        <div class="row" style="justify-content:space-between"><span class="tiny muted">دخل النهاردة</span><b>${mine.length?esc(mine.map(m=>m.t).join('، ')):'لسه مسجلش'}</b></div>
-      </div>
-      ${e.status!=='سارية'?'<div class="tiny" style="color:#fca5a5;margin-top:.35rem">بطاقة منتهية — أي دخول بيتصعّد للمشرف.</div>':''}
-      <button class="btn primary" style="margin-top:.45rem" onclick="closeModal()">تمام</button>`);
-  });
+  $$('[data-emp]').forEach(b => b.onclick = () => empFile((S.cur.data.emps||[])[+b.dataset.emp]));
+  const eq = $('#emp-q');
+  if(eq) eq.oninput = () => {
+    OS.search = eq.value; OS.page = 0; renderComputer();
+    const n = $('#emp-q'); if(n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+  };
   $$('[data-msg]').forEach(b => b.onclick = () => {
     const m = (S.cur.msgs||[]).find(x=>x.id===b.dataset.msg);
     if(!m || m.read) return;
