@@ -1049,6 +1049,10 @@ const World = {
       this.updateNpcs(dt);
       // تحكم اللاعب + كاميرا التتبع
       if(this.thirdPerson) this.updatePlayer(dt);
+      if(this._movingNow){
+        this._stepT = (this._stepT||0) + dt;
+        if(this._stepT > 0.44){ this._stepT = 0; if(window.sfxStep) window.sfxStep(); }
+      } else this._stepT = 0.34;
 
       // كارت الهوية
       if(this.card && this.card.visible){
