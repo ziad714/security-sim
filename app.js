@@ -2162,6 +2162,18 @@ function parseSpeech(t){
 
 /* ================= INIT ================= */
 window.closeModal = closeModal;
+/* LAND1: اللعبة عرضي — بنحاول نقفل الاتجاه على أول لمسة (بيشتغل على أندرويد كروم)، وشاشة «لفّ الموبايل» بتغطي الباقي */
+let __orientTried = false;
+function tryLandscapeLock(){
+  if(__orientTried) return; __orientTried = true;
+  try{
+    const so = screen.orientation || screen.mozOrientation || screen.msOrientation;
+    if(so && so.lock) so.lock('landscape').catch(()=>{});
+  }catch(e){}
+}
+document.addEventListener('pointerdown', tryLandscapeLock, {once:true});
+document.addEventListener('touchstart', tryLandscapeLock, {once:true, passive:true});
+
 document.addEventListener('DOMContentLoaded', () => {
   S = load() || freshState();
   if(!S.market || !S.market.length) genMarket();
