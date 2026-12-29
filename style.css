@@ -469,7 +469,8 @@ table.grid td{padding:.28rem .3rem;border-bottom:1px solid rgba(255,255,255,.05)
 .menu-stats b{ display:block; font-size:.74rem; }
 .menu-stats span{ font-size:.54rem; color:#8ba0b6; }
 .menu-help{ background:rgba(20,32,46,.72); border:1px solid rgba(120,170,220,.22); color:#cfe0f2;
-  border-radius:9px; padding:.34rem; font-size:.64rem; font-weight:700; }
+  border-radius:9px; padding:.34rem; font-size:.64rem; font-weight:700;
+  min-height:2.7rem; display:flex; align-items:center; justify-content:center; margin-bottom:.2rem; }
 .menu-input{ width:100%; background:#0d1826; border:1px solid rgba(120,170,220,.3); color:#e8eef7;
   border-radius:9px; padding:.42rem .5rem; font-size:.78rem; margin-bottom:.3rem; text-align:right; }
 @media (max-width:560px){
