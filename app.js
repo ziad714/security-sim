@@ -1982,8 +1982,8 @@ function renderReview(){
       </div>
       <div class="rv-money">
         <div><span>أساس اليومية</span><b>${money(r.base)}</b></div>
-        <div><span>مكافآت</span><b style="color:#6ee7b7">+${money(r.bonus)}</b></div>
-        <div><span>خصومات</span><b style="color:#fca5a5">-${money(r.penalty)}</b></div>
+        <div><span>مكافآت</span><b style="color:#6ee7b7">${money(r.bonus)}</b></div>
+        <div><span>خصومات</span><b style="color:#fca5a5">${money(r.penalty)}</b></div>
         <div class="tot"><span>إجمالي النهاردة</span><b>${money(r.pay)}</b></div>
       </div>
       <div class="rv-comment">🧑‍💼 <b>المشرف:</b> ${comment}</div>
