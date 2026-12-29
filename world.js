@@ -1113,18 +1113,20 @@ const World = {
       this.spawnNpc([{x:3.2,z:0.4},{x:3.2,z:-2.2},{x:1.9,z:-0.6},{x:2.6,z:1.4}], 0.75, 3);
       this.spawnNpc([{x:-2.0,z:2.9},{x:2.9,z:2.9},{x:2.9,z:1.6},{x:-2.0,z:1.6}], 0.8, 0);
       this.spawnNpc([{x:-1.1,z:2.7},{x:2.7,z:2.7},{x:2.7,z:0.3},{x:-1.1,z:0.3}], 0.7, 1);
-      // المشرف: بيلف على الأوضة على مهله وبيمسك كليب بورد  SUPV1
+      // المشرف: بيلف على الأوضة على مهله وبيمسك كليب بورد  SUPV2
       const sup = this.spawnNpc([{x:-2.9,z:-1.9},{x:2.4,z:-1.9},{x:2.4,z:2.4},{x:-2.9,z:2.4}], 0.55, 1);
       if(sup){
         sup.waitBase = 4.2;
         try{
-          const board = new THREE.Mesh(new THREE.BoxGeometry(.24,.32,.02),
-            new THREE.MeshStandardMaterial({ color:0xcaa96a, roughness:.85 }));
-          board.position.set(.17, 1.02, .16); board.rotation.x = -.55; board.rotation.z = .18;
+          // بدلة المشرف أغمق من باقي الموظفين
+          sup.root.traverse(o=>{ if(o.isMesh && o.material && o.material.color) o.material.color.multiply(new THREE.Color(0.55,0.6,0.82)); });
+          const board = new THREE.Mesh(new THREE.BoxGeometry(.28,.36,.02),
+            new THREE.MeshStandardMaterial({ color:0xd8c48e, roughness:.85 }));
+          board.position.set(.05, 1.02, .27); board.rotation.x = -.45; board.rotation.z = .12;
           sup.root.add(board);
-          const clip = new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.03),
-            new THREE.MeshStandardMaterial({ color:0x2b2b2b, roughness:.5, metalness:.6 }));
-          clip.position.set(.17, 1.2, .155); clip.rotation.x = -.55;
+          const clip = new THREE.Mesh(new THREE.BoxGeometry(.06,.05,.03),
+            new THREE.MeshStandardMaterial({ color:0x222222, roughness:.5, metalness:.6 }));
+          clip.position.set(.05, 1.22, .26); clip.rotation.x = -.45;
           sup.root.add(clip);
           sup.root.userData.sup = true;
         }catch(e){}
