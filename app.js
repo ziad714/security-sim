@@ -990,7 +990,20 @@ function doInteract(){
     if(World._visitorGateCb){
       const cb = World._visitorGateCb; World._visitorGateCb = null;
       cb(); sndDoor(); toast('استقبلت الزائر عند البوابة', 'good', 1600);
-    } else toast('مفيش زائر على البوابة دلوقتي', 'info', 1600);
+      return;
+    }
+    const last = (S.logs.entries||[]).slice(-3).reverse();
+    sndClick();
+    modal(`<b style="font-size:.88rem">البوابة الرئيسية</b>
+      <div class="tiny muted">مفيش زائر مستني على البوابة دلوقتي.</div>
+      <div class="card" style="padding:.4rem .5rem;display:flex;flex-direction:column;gap:.15rem">
+        <div class="tiny muted">آخر الحركات المسجلة</div>
+        ${last.length ? last.map(e=>`<div class="row" style="justify-content:space-between;gap:.3rem">
+            <span class="tiny">${esc(e.t||'—')}</span>
+            <b class="tiny" style="text-align:left">${esc(e.who||'')} — ${esc(e.what||'')}${e.res?' • '+esc(e.res):''}</b>
+          </div>`).join('') : '<div class="tiny muted">مفيش حركات مسجلة النهاردة لسه.</div>'}
+      </div>
+      <button class="btn primary" onclick="closeModal()">تمام</button>`);
     return;
   }
   if(z.id === 'desk'){
