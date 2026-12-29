@@ -618,3 +618,21 @@ table.grid td{padding:.28rem .3rem;border-bottom:1px solid rgba(255,255,255,.05)
   .desk-actions .btn.wide.cam-need{ grid-column:span 3; }
   .desk-actions .btn.mic{ grid-column:span 1; }
 }
+
+/* ===== OS1: كمبيوتر المكتب على الموبايل — الأيقونات بقت شريط فوق، والجداول بقت كروت ===== */
+@media (max-aspect-ratio: 1/1){
+  .os-icons{ position:static; width:100%; grid-template-columns:repeat(5,1fr); gap:.2rem; padding:.3rem .3rem .25rem; bottom:auto; overflow:visible; }
+  .os-icon{ font-size:.56rem; padding:.28rem .04rem; min-height:2.1rem; }
+  .os-icon .ic{ font-size:.8rem; }
+  .os-window{ position:relative; left:0; top:0; width:100%; height:auto; flex:1; min-height:0; border-radius:.5rem; }
+  .os-window .win-bar{ cursor:default; }
+  .os-taskbar{ position:static; height:auto; min-height:2.3rem; padding:.2rem .35rem; }
+  .os-taskbar .tb-app{ display:none; }
+  .os-window .win-body{ overflow:hidden; font-size:.74rem; }
+  table.grid thead{ display:none; }
+  table.grid, table.grid tbody, table.grid tr, table.grid td{ display:block; width:100%; }
+  table.grid tr{ border:1px solid rgba(120,170,230,.18); border-radius:.45rem; padding:.3rem .45rem; margin-bottom:.3rem; background:rgba(255,255,255,.03); }
+  table.grid td{ border:0; padding:.08rem 0; white-space:normal; max-width:none; display:flex; justify-content:space-between; align-items:baseline; gap:.6rem; }
+  table.grid td::before{ content:attr(data-l); color:#8fa2bb; font-size:.6rem; flex:0 0 auto; }
+  table.grid td:first-child{ font-weight:800; font-size:.78rem; }
+}
