@@ -2080,7 +2080,7 @@ function renderSettings(){
         <div class="tiny muted" style="margin-top:.35rem;line-height:1.6">نص اللعبة عربي مصري. لو الصوت مش مدعوم على جهازك، الأزرار بتعمل نفس الشغل.</div>
       </div>
     </div>
-    <button class="btn red" id="reset" style="margin-top:.45rem">🗑️ مسح التقدم والبدء من جديد</button>`;
+    <button class="btn ghost sm" id="reset" style="margin-top:.45rem;border-color:rgba(248,113,113,.45);color:#fca5a5">🗑️ مسح التقدم والبدء من جديد</button>`;   // UI1: زر المسح بقى هادي مش أبرز حاجة في الشاشة
   $$('[data-tog]').forEach(b => b.onclick = () => {
     st[b.dataset.tog] = !st[b.dataset.tog];
     if(b.dataset.tog === 'mute' && st.mute){ stopSpeak(); }
