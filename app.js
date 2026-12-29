@@ -145,6 +145,13 @@ window.sfxAt = function(name, x, z){
       pan = Math.max(-1, Math.min(1, (dx * (-f.z/fl) + dz * (f.x/fl)) / Math.max(1.2, d)));
     }
   }catch(e){}
+  // SND1: الخطوات متزاحمش فوق بعض — صوت خطوة واحد كل 90 مللي، ومحدش بعيد عنك بـ6 متر
+  if(name === 'step'){
+    const t = (window.performance || Date).now();
+    if(t - (window.__stepT || 0) < 90) return 0;
+    window.__stepT = t;
+    if(d > 6) return 0;
+  }
   const near = Math.max(0, 1 - Math.max(0, d - 1.4) / 8.5);
   const v = Math.pow(near, 1.5);
   if(window.__sfxLog && window.__sfxLog.length < 800) window.__sfxLog.push({ n:name, d:+d.toFixed(2), p:+pan.toFixed(2), v:+v.toFixed(2) });
