@@ -386,7 +386,7 @@ function renderHome(){
           <div class="menu-stats">
             <div><b>${S.day}</b><span>يوم</span></div>
             <div><b>${p.shifts}</b><span>وردية</span></div>
-            <div><b style="color:${p.warnings?'#fca5a5':'#e8eef7'}">${p.warnings}/3</b><span>إنذار</span></div>
+            <div><b style="color:${p.warnings?'#fca5a5':'#e8eef7'}">${p.warnings} من 3</b><span>إنذار</span></div>
           </div>
         </div>
         <button class="menu-help" id="hb-help">💡 إزاي تلعب</button>
@@ -1681,7 +1681,7 @@ function osBody(app){
       const acc = q.stats.correct + q.stats.wrong + q.stats.partial;
       const pct = acc ? Math.round((q.stats.correct / acc) * 100) : 0;
       return `<div class="kpi-row">
-          <div class="kpi"><b>${q.done}/${q.target}</b><span>زوار النهاردة</span></div>
+          <div class="kpi"><b>${q.done} من ${q.target}</b><span>زوار النهاردة</span></div>
           <div class="kpi"><b>${pct}%</b><span>دقة القرار</span></div>
           <div class="kpi"><b>${q.stats.incidents}</b><span>حوادث</span></div>
         </div>
@@ -1993,8 +1993,8 @@ function renderReview(){
         <div class="c"><span>قرارات غلط</span><b style="color:#fca5a5">${q.stats.wrong}</b></div>
         <div class="c"><span>تنبيهات صح</span><b>${q.stats.camOk}</b></div>
         <div class="c"><span>تنبيهات ضاعت</span><b style="color:#fca5a5">${q.stats.camBad}</b></div>
-        <div class="c"><span>موافقات</span><b>${(q.approvals||[]).filter(x=>x.state!=='pending').length}/${(q.approvals||[]).length}</b></div>
-        <div class="c"><span>رسائل مقروءة</span><b>${(q.msgs||[]).filter(m=>m.read).length}/${(q.msgs||[]).length}</b></div>
+        <div class="c"><span>موافقات</span><b>${(q.approvals||[]).filter(x=>x.state!=='pending').length} من ${(q.approvals||[]).length}</b></div>
+        <div class="c"><span>رسائل مقروءة</span><b>${(q.msgs||[]).filter(m=>m.read).length} من ${(q.msgs||[]).length}</b></div>
         <div class="c"><span>دوريات</span><b>${r.patrol||0}</b></div>
       </div>
       <div class="rv-money">
@@ -2007,7 +2007,7 @@ function renderReview(){
       <div class="rv-tags">
         ${q.promoted?`<div class="tag g">🏅 اترقيت لـ ${q.promoted}</div>`:''}
         ${q.fired?`<div class="tag r">⛔ اتفصلت — ارجع لسوق الوظائف</div>`:''}
-        ${p.warnings?`<div class="tag r">إنذارات: ${p.warnings}/3</div>`:''}
+        ${p.warnings?`<div class="tag r">إنذارات: ${p.warnings} من 3</div>`:''}
       </div>
       <button class="btn primary" id="rev-next">${q.fired?'سوق الوظائف':'اليوم التالي'}</button>
     </div>`;
@@ -2036,7 +2036,7 @@ function renderCareer(){
         <div class="row" style="justify-content:space-between"><span class="tiny muted">الرتبة</span><b>${RANKS[p.rank].n}</b></div>
         <div class="row" style="justify-content:space-between"><span class="tiny muted">الورديات</span><b>${p.shifts}</b></div>
         <div class="row" style="justify-content:space-between"><span class="tiny muted">الفلوس</span><b>${money(p.money)}</b></div>
-        <div class="row" style="justify-content:space-between"><span class="tiny muted">الإنذارات</span><b>${p.warnings}/3</b></div>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">الإنذارات</span><b>${p.warnings} من 3</b></div>
       </div>
       <div class="card" style="padding:.5rem .6rem;display:flex;flex-direction:column;gap:.2rem">
         <b class="tiny" style="color:#f5c563">الراتب والترقية</b>
