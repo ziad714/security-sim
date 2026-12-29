@@ -1170,7 +1170,7 @@ const World = {
     const root = made.root;
     if(this.charBase) norm(root, person.height || 0.9);
     shadows(root, true, true);
-    const gx = 8.05, gz = 1.7;
+    const gx = 8.55, gz = 1.7;   // VISGATE1: بيظهر عند فتحة البوابة نفسها ويدخل، مش جوّه الكوريدور
     root.position.set(gx, 0, gz);
     root.rotation.y = -Math.PI/2;
     ground(root, 0);
@@ -1207,7 +1207,7 @@ const World = {
     const idle = this.clips && this.clips.idle ? (this.visitorMixer && this.visitorMixer.clipAction(this.clips.idle)) : null;
     if(idle) idle.stop();
     if(walk) walk.reset().play();
-    this.pathWalk([{x:p.x,z:p.z},{x:3.2,z:1.55},{x:5.4,z:1.7},{x:6.6,z:1.7},{x:8.2,z:1.7}], 1.7, () => {
+    this.pathWalk([{x:p.x,z:p.z},{x:3.2,z:1.55},{x:5.4,z:1.7},{x:6.6,z:1.7},{x:8.6,z:1.7}], 1.7, () => {
       if(walk) walk.stop();
       this.visitorGroup.visible = false;
       if(cb) cb();
