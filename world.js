@@ -215,6 +215,28 @@ const World = {
     keyLbl.name='keylbl'; keyLbl.position.set(-4.72, 1.88, .95); keyLbl.rotation.y = Math.PI/2; S.add(keyLbl);
 
 
+    // ===== نقطة الدورية في الكوريدور =====
+    const cpMat = new THREE.MeshStandardMaterial({ color:0x2a3a4a, roughness:.45, metalness:.6 });
+    const cp = new THREE.Mesh(new THREE.BoxGeometry(.42, .52, .1), cpMat);
+    cp.name = 'checkpoint'; cp.position.set(6.2, 1.28, .77); S.add(cp);
+    const cpFace = new THREE.Mesh(new THREE.BoxGeometry(.34, .3, .02),
+      new THREE.MeshStandardMaterial({ color:0x0e1a24, roughness:.6 }));
+    cpFace.position.set(6.2, 1.34, .83); S.add(cpFace);
+    const cpBtn = new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.04,20),
+      new THREE.MeshStandardMaterial({ color:0x18c07a, emissive:0x18c07a, emissiveIntensity:1.4, roughness:.35 }));
+    cpBtn.rotation.x = Math.PI/2; cpBtn.position.set(6.2, 1.2, .86); S.add(cpBtn);
+    const cpRing = new THREE.Mesh(new THREE.TorusGeometry(.1,.012,8,24),
+      new THREE.MeshStandardMaterial({ color:0x18c07a, emissive:0x18c07a, emissiveIntensity:.8 }));
+    cpRing.position.set(6.2, 1.2, .85); S.add(cpRing);
+    const cpC = document.createElement('canvas'); cpC.width = 384; cpC.height = 96;
+    const cg = cpC.getContext('2d');
+    cg.fillStyle = '#0d1a24'; cg.fillRect(0,0,384,96);
+    cg.fillStyle = '#8ef0c4'; cg.font = 'bold 52px sans-serif'; cg.textAlign = 'center';
+    cg.fillText('نقطة الدورية', 192, 66);
+    const cpLbl = new THREE.Mesh(new THREE.PlaneGeometry(.6,.15),
+      new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(cpC) }));
+    cpLbl.name = 'cplabel'; cpLbl.position.set(6.2, 1.62, .84); S.add(cpLbl);
+
     // ===== كوريدور المدخل (يمين) =====
     const corrMat = new THREE.MeshStandardMaterial({ color:0x2f3d4a, roughness:.85 });
     const corrFloor = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.2), floorMat.clone());
@@ -687,7 +709,8 @@ const World = {
     { id:'desk', x:0.35, z:-1.35, r:1.9, label:'مكتب الأمن' },
     { id:'gate', x:7.9, z:1.7, r:1.7, label:'البوابة' },
     { id:'cam',  x:-3.3, z:-3.5, r:1.7, label:'غرفة المراقبة' },
-    { id:'keys', x:-4.0, z:0.95, r:1.5, label:'خزانة المفاتيح' }
+    { id:'keys', x:-4.0, z:0.95, r:1.5, label:'خزانة المفاتيح' },
+    { id:'patrol', x:6.2, z:1.6, r:1.35, label:'نقطة الدورية' }
   ];},
   nearestZone(){
     const g = this.guard; if(!g) return null;
@@ -789,7 +812,16 @@ const World = {
     const yaw = (this.camYaw||0) + (this.drag.x * 1.6) + (this.orbit||0);
     const dist = 4.0;
     let [tx, tz] = this.clampCam(g.position.x - Math.sin(yaw)*dist, g.position.z - Math.cos(yaw)*dist);
-    const ty = 2.5;
+    let horiz = Math.hypot(tx - g.position.x, tz - g.position.z);
+    let ty = Math.min(2.45, 2.5 + Math.max(0, 2.9 - horiz) * 0.6);
+    const inCorr = g.position.x > 4.6 && g.position.z > 0.9 && g.position.z < 2.5;
+    if(inCorr && horiz < 1.9){
+      const dirX = Math.sin(g.rotation.y) >= 0 ? 1 : -1;
+      tx = Math.min(8.1, Math.max(4.95, g.position.x - dirX * 2.4));
+      tz = Math.min(2.35, Math.max(1.05, 1.7));
+      ty = 2.3;
+      horiz = Math.hypot(tx - g.position.x, tz - g.position.z);
+    }
     const k = Math.min(1, dt*7);
     this.camera.position.x += (tx - this.camera.position.x) * k;
     this.camera.position.z += (tz - this.camera.position.z) * k;
@@ -862,6 +894,8 @@ const World = {
     try{
       this.spawnNpc([{x:-3.6,z:1.6},{x:-3.6,z:-2.0},{x:-2.2,z:-2.0},{x:-2.2,z:1.6}], 0.85, 2);
       this.spawnNpc([{x:3.2,z:0.4},{x:3.2,z:-2.2},{x:1.9,z:-0.6},{x:2.6,z:1.4}], 0.75, 3);
+      this.spawnNpc([{x:-2.9,z:2.9},{x:2.9,z:2.9},{x:2.9,z:1.6},{x:-2.9,z:1.6}], 0.8, 0);
+      this.spawnNpc([{x:-1.1,z:2.7},{x:2.7,z:2.7},{x:2.7,z:0.3},{x:-1.1,z:0.3}], 0.7, 1);
       report.ok.push('npcs');
     }catch(e){ report.failed.push('npcs'); }
 
