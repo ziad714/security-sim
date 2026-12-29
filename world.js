@@ -922,11 +922,11 @@ const World = {
     return c;
   },
   pickCam(gx, gz, yaw, dist){
-    // بندور على أفضل مكان للكاميرا: بعيد عن اللاعب، بعيد عن الناس،
+    // بندور على أفضل مكان للكاميرا: بعيد عن اللاعب، مفيش حد لازق فيها،
     // ومحدش واقف بينها وبينه. بنلف حواليه بدل ما نرفعها فوق دماغه
     const offs = [];
     for(let i = 0; i <= 11; i++){ offs.push(i*.28); if(i) offs.push(-i*.28); }
-    let best = null;
+    const cands = [];
     for(const d of [dist, dist + .9]){
       for(const o of offs){
         const [x, z] = this.clampCam(gx - Math.sin(yaw + o) * d, gz - Math.cos(yaw + o) * d);
@@ -939,13 +939,21 @@ const World = {
           const dd = Math.hypot(c.position.x - x, c.position.z - z);
           if(dd < minC) minC = dd;
         }
-        const cr = this.crowd(x, z, gx, gz);
-        const score = Math.min(h, 4.6) + Math.min(minC, 3.2) * 1.1 - cr * 2.2;
-        if(!best || score > best.score) best = { x, z, h, score };
-        if(score > 7.9 && h >= 3.2) return { x, z, h };
+        cands.push({ x, z, h, minC, cr: this.crowd(x, z, gx, gz) });
       }
     }
-    return best || { x: gx, z: gz + dist, h: dist };
+    if(!cands.length) return { x: gx, z: gz + dist, h: dist };
+    // بنجرّب بشروط صارمة الأول، وبنخفف لو مفيش ولا مكان نضيف
+    for(const lvl of [{ mc: 2.4, cr: 0 }, { mc: 1.7, cr: 1 }, { mc: 0, cr: 99 }]){
+      let best = null;
+      for(const c of cands){
+        if(c.minC < lvl.mc || c.cr > lvl.cr) continue;
+        const score = Math.min(c.h, 4.6) + Math.min(c.minC, 3.2) - c.cr * 2.2;
+        if(!best || score > best.score) best = { x: c.x, z: c.z, h: c.h, score };
+      }
+      if(best) return { x: best.x, z: best.z, h: best.h };
+    }
+    return { x: cands[0].x, z: cands[0].z, h: cands[0].h };
   },
   // الخط بين الكاميرا واللاعب فاضي من الأثاث والحيطان
   pathClear(x, z, gx, gz){
