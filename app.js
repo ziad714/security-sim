@@ -1259,8 +1259,9 @@ function decide(action){
     paintActions();
     q.clock += 14 + rnd(0,6);
     const cl0 = $('#hud-clock'); if(cl0) cl0.textContent = fmtClock(q.clock);
-    if(World.ready && World.ok) World.visitorOut();
-    setTimeout(() => advance(), 1900);
+    // VEXIT1: الزائر بيمشي لحد البوابة ويخرج، وبعدها بس بييجي اللي بعده
+    if(World.ready && World.ok) World.visitorOut(() => setTimeout(advance, 900));
+    else setTimeout(() => advance(), 1900);
     save();
     return;
   }
@@ -1307,8 +1308,9 @@ function decide(action){
       refreshAlertBtn();
     }
   });
-  if(World.ready && World.ok) World.visitorOut();
-  setTimeout(() => advance(), 1900);
+  // VEXIT1: نفس الحكاية — مفيش زائر جديد قبل ما اللي قبله يخرج من البوابة
+  if(World.ready && World.ok) World.visitorOut(() => setTimeout(advance, 900));
+  else setTimeout(() => advance(), 1900);
   save();
 }
 
