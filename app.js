@@ -792,6 +792,8 @@ function paintDialogue(){
   const d = $('#dialogue');
   if(!d) return;
   d.innerHTML = DESK.lines.map(l => `<div class="line ${l.kind}">${esc(l.text)}</div>`).join('');
+  // خلي آخر سطر (أحدث كلام) هو الظاهر لو السجل طال
+  d.scrollTop = d.scrollHeight;
 }
 
 function renderDesk(){
@@ -1364,7 +1366,7 @@ function renderCCTV(){
           <div class="cc-label">${esc(vv.cam.zone)} • CAM LIVE</div>
           <div class="cc-floor"></div>
           <div class="cc-wall"></div>
-          ${vv.cam.truth==='confirm' ? '<div class="cc-fig"></div><div class="cc-time">10:42</div>' : '<div class="cc-empty">مفيش حركة في المنطقة</div>'}
+          ${vv.cam.truth==='confirm' ? '<div class="cc-fig"></div><div class="cc-time">' + fmtClock(q.clock) + '</div>' : '<div class="cc-empty">مفيش حركة في المنطقة</div>'}
           <div class="scanline"></div>
         </div>
         <div class="camcheck-actions">
