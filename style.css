@@ -209,9 +209,9 @@ h1,h2,h3,h4,p{margin:0}
 #computer-body{padding:0;overflow:hidden}
 .os{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;
   background:radial-gradient(120% 90% at 20% 0%,#123049 0%,#0a1725 45%,#060d16 100%)}
-.os-icons{display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;gap:.35rem;padding:.5rem;position:absolute;top:0;right:0;bottom:2.6rem;width:22%;z-index:1}
-.os-icon{width:100%;display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:.3rem .1rem;border-radius:.5rem;font-size:.56rem;color:#cfe0f2;text-align:center;line-height:1.15}
-.os-icon .ic{font-size:1.05rem}
+.os-icons{display:grid;grid-template-columns:1fr 1fr;gap:.24rem;align-content:start;padding:.4rem .3rem;position:absolute;top:0;right:0;bottom:2.6rem;width:22%;z-index:1;overflow:hidden}
+.os-icon{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.05rem;padding:.18rem .06rem;border-radius:.45rem;font-size:.48rem;color:#cfe0f2;text-align:center;line-height:1.1;min-height:0}
+.os-icon .ic{font-size:.85rem;line-height:1}
 .os-icon:hover{background:rgba(255,255,255,.08)}
 .os-icon.active{background:rgba(96,165,250,.2);outline:1px solid rgba(96,165,250,.4)}
 .os-window{position:absolute;left:2%;top:2%;width:74%;height:calc(100% - 3.2rem);z-index:3;
@@ -503,3 +503,13 @@ table.grid td{padding:.28rem .3rem;border-bottom:1px solid rgba(255,255,255,.05)
 .krow .kstate.out{color:#f5b942}
 .kbtn{padding:.16rem .5rem!important;font-size:.64rem!important;min-width:3.1rem}
 .klogs{display:flex;flex-direction:column;gap:.1rem;max-height:3.2rem;overflow:hidden;font-size:.6rem;color:#9fb0c6}
+
+/* ---------- خريطة المبنى ---------- */
+.map-wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:rgba(8,14,22,.55);border:1px solid rgba(120,170,230,.16);border-radius:.4rem;overflow:hidden}
+#map-cv{max-width:100%;max-height:100%;width:auto;height:auto;display:block}
+.map-legend{display:flex;gap:.7rem;flex-wrap:wrap;font-size:.58rem;color:#9fb0c6}
+.map-legend .dot{display:inline-block;width:.42rem;height:.42rem;border-radius:50%;margin-inline-end:.22rem;vertical-align:middle}
+.map-legend .dot.you{background:#34d399}
+.map-legend .dot.npc{background:#60a5fa}
+.map-legend .dot.vis{background:#fbbf24}
+.map-legend .dot.zone{background:#38bdf8}
