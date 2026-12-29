@@ -2054,10 +2054,9 @@ function renderCareer(){
     <div class="ladder">
       ${RANKS.map((r,i)=>`<div class="rung ${i===p.rank?'cur':(i<p.rank?'past':'')}"><b>${r.n}</b><span>${r.xp?r.xp+' خبرة':'البداية'}</span></div>`).join('')}
     </div>
-    <div class="tiny muted" style="margin:.3rem 0 .15rem">آخر الأحداث</div>
-    <div class="list" style="flex:1;min-height:0;gap:.2rem;overflow:hidden">
-      ${S.history.slice(-5).reverse().map(h=>`<div class="rule" style="font-size:.62rem"><span>•</span><span>يوم ${h.d}: ${esc(h.t)}</span></div>`).join('') || '<div class="tiny muted">مفيش تاريخ لسه</div>'}
-    </div>
+    <div class="hist-line tiny muted">${S.history.length
+      ? `آخر حدث — يوم ${S.history[S.history.length-1].d}: ${esc(S.history[S.history.length-1].t)}`
+      : 'مفيش أحداث مسجّلة لسه — أول وردية هتظهر هنا'}</div>
     ${comp?`<button class="btn ghost sm" id="resign" style="margin-top:.3rem">📤 استقالة</button>`:''}`;
   const rs = $('#resign');
   if(rs) rs.onclick = () => {
