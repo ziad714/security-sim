@@ -771,6 +771,7 @@ function renderDesk(){
       <div class="clock" id="hud-clock">${fmtClock(q.clock)}</div>
       <div class="mini">وردية ${c.name}</div>
       <div class="queue-dots" id="hud-dots"></div>
+      <div class="perf" id="hud-perf"></div>
       <div style="flex:1"></div>
       <button class="btn ghost sm" id="hud-alert" style="display:none">🚨 تنبيه</button>
       <button class="btn ghost sm" id="hud-cctv">📷</button>
@@ -1027,9 +1028,26 @@ function greetLine(v){
 
 function paintDots(){
   const q = S.cur, d = $('#hud-dots');
-  if(!d) return;
-  d.innerHTML = q.visitors.map((v,i) =>
-    `<i class="${i < q.done ? 'done' : (i === q.done ? 'now' : '')}"></i>`).join('');
+  if(d){
+    d.innerHTML = q.visitors.map((v,i) =>
+      `<i class="${i < q.done ? 'done' : (i === q.done ? 'now' : '')}"></i>`).join('');
+  }
+  paintPerf();
+}
+function perfValue(){
+  const q = S.cur;
+  if(!q || !q.stats) return null;
+  const st = q.stats;
+  const n = (st.correct||0) + (st.wrong||0) + (st.partial||0);
+  if(!n) return { kind:'rep', v: Math.round(S.player.rep) };
+  return { kind:'acc', v: Math.round((((st.correct||0) + (st.partial||0)*0.5) / n) * 100) };
+}
+function paintPerf(){
+  const el = $('#hud-perf'); if(!el) return;
+  const p = perfValue();
+  if(!p){ el.innerHTML = ''; el.className = 'perf'; return; }
+  el.className = 'perf ' + (p.v >= 80 ? 'good' : p.v >= 60 ? 'mid' : 'bad');
+  el.innerHTML = `<b>${p.v}%</b><span>${p.kind === 'acc' ? 'دقة الوردية' : 'سمعتك'}</span><i style="width:${Math.max(5, Math.min(100, p.v))}%"></i>`;
 }
 
 function refreshAlertBtn(){
@@ -1788,19 +1806,34 @@ function renderCareer(){
   const p = S.player;
   topbar($('#career-top'), 'السجل الوظيفي', RANKS[p.rank].n, () => go('home'));
   const comp = p.company ? COMPANIES.find(c=>c.id===p.company) : null;
+  const nx = RANKS[p.rank+1] || null;
+  const curXp = RANKS[p.rank].xp;
+  const prog = nx ? Math.round(((p.xp - curXp) / (nx.xp - curXp)) * 100) : 100;
+  const salNow = comp ? comp.salary * RANKS[p.rank].mul : 0;
+  const salNext = comp && nx ? comp.salary * nx.mul : 0;
   $('#career-body').innerHTML = `
-    <div class="card" style="padding:.6rem;display:flex;flex-direction:column;gap:.25rem">
-      <div class="row" style="justify-content:space-between"><span class="tiny muted">الاسم</span><b>${esc(p.name)}</b></div>
-      <div class="row" style="justify-content:space-between"><span class="tiny muted">الشركة</span><b>${comp?comp.name:'بدون شغل'}</b></div>
-      <div class="row" style="justify-content:space-between"><span class="tiny muted">الراتب الشهري</span><b>${comp?money(comp.salary*RANKS[p.rank].mul):'—'}</b></div>
-      <div class="row" style="justify-content:space-between"><span class="tiny muted">الورديات</span><b>${p.shifts}</b></div>
-      <div class="row" style="justify-content:space-between"><span class="tiny muted">الخبرة</span><b>${p.xp}</b></div>
-      <div class="row" style="justify-content:space-between"><span class="tiny muted">الفلوس</span><b>${money(p.money)}</b></div>
-      <div class="row" style="justify-content:space-between"><span class="tiny muted">الإنذارات</span><b>${p.warnings}/3</b></div>
+    <div class="career-grid">
+      <div class="card" style="padding:.5rem .6rem;display:flex;flex-direction:column;gap:.2rem">
+        <b class="tiny" style="color:#f5c563">بياناتك</b>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">الاسم</span><b>${esc(p.name)}</b></div>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">الشركة</span><b>${comp?comp.name:'بدون شغل'}</b></div>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">الرتبة</span><b>${RANKS[p.rank].n}</b></div>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">الورديات</span><b>${p.shifts}</b></div>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">الفلوس</span><b>${money(p.money)}</b></div>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">الإنذارات</span><b>${p.warnings}/3</b></div>
+      </div>
+      <div class="card" style="padding:.5rem .6rem;display:flex;flex-direction:column;gap:.2rem">
+        <b class="tiny" style="color:#f5c563">الراتب والترقية</b>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">راتبك الشهري</span><b>${comp?money(salNow):'—'}</b></div>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">يومية الوردية</span><b>${comp?money(Math.round(salNow/26)):'—'}</b></div>
+        <div class="row" style="justify-content:space-between"><span class="tiny muted">الخبرة</span><b>${p.xp}${nx?' من '+nx.xp:''}</b></div>
+        <div class="progress" style="height:.35rem"><i style="width:${Math.max(2,Math.min(100,prog))}%"></i></div>
+        <div class="tiny muted" style="line-height:1.4">${nx ? `فاضل <b>${Math.max(0, nx.xp - p.xp)}</b> خبرة على رتبة <b>${nx.n}</b> — الراتب هيبقى <b>${comp?money(salNext):'—'}</b>` : 'وصلت أعلى رتبة في السلسلة.'}</div>
+      </div>
     </div>
-    <div class="tiny muted" style="margin:.4rem 0 .2rem">آخر الأحداث</div>
-    <div class="list" style="flex:1;min-height:0;gap:.25rem">
-      ${S.history.slice(-6).reverse().map(h=>`<div class="rule"><span>•</span><span>يوم ${h.d}: ${esc(h.t)}</span></div>`).join('') || '<div class="tiny muted">مفيش تاريخ لسه</div>'}
+    <div class="tiny muted" style="margin:.3rem 0 .15rem">آخر الأحداث</div>
+    <div class="list" style="flex:1;min-height:0;gap:.2rem;overflow:hidden">
+      ${S.history.slice(-5).reverse().map(h=>`<div class="rule" style="font-size:.62rem"><span>•</span><span>يوم ${h.d}: ${esc(h.t)}</span></div>`).join('') || '<div class="tiny muted">مفيش تاريخ لسه</div>'}
     </div>
     ${comp?`<button class="btn ghost sm" id="resign" style="margin-top:.3rem">📤 استقالة</button>`:''}`;
   const rs = $('#resign');
