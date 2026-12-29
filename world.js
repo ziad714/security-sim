@@ -801,6 +801,18 @@ const World = {
     }
     return [Math.min(4.55-m, Math.max(-4.55+m, x)), Math.min(4.15-m, Math.max(-4.15+m, z))];
   },
+  // اختار زاوية كاميرا بتبعد عن الحيطة بدل ما تطلع فوق دماغ اللاعب
+  pickCam(gx, gz, yaw, dist){
+    const offs = [0, .4, -.4, .8, -.8, 1.15, -1.15, 1.5, -1.5, 2.0, -2.0];
+    let best = null;
+    for(const o of offs){
+      const [x, z] = this.clampCam(gx - Math.sin(yaw + o) * dist, gz - Math.cos(yaw + o) * dist);
+      const h = Math.hypot(x - gx, z - gz);
+      if(!best || h > best.h + .001) best = { x, z, h };
+      if(h >= 2.35) return { x, z, h };
+    }
+    return best;
+  },
   updateCam(dt){
     const g = this.guard; if(!g) return;
     if(this._fwdInput){
@@ -811,22 +823,33 @@ const World = {
     }
     const yaw = (this.camYaw||0) + (this.drag.x * 1.6) + (this.orbit||0);
     const dist = 4.0;
-    let [tx, tz] = this.clampCam(g.position.x - Math.sin(yaw)*dist, g.position.z - Math.cos(yaw)*dist);
-    let horiz = Math.hypot(tx - g.position.x, tz - g.position.z);
-    let ty = Math.min(2.45, 2.5 + Math.max(0, 2.9 - horiz) * 0.6);
-    const inCorr = g.position.x > 4.6 && g.position.z > 0.9 && g.position.z < 2.5;
-    if(inCorr && horiz < 1.9){
-      const dirX = Math.sin(g.rotation.y) >= 0 ? 1 : -1;
-      tx = Math.min(8.1, Math.max(4.95, g.position.x - dirX * 2.4));
-      tz = Math.min(2.35, Math.max(1.05, 1.7));
-      ty = 2.3;
-      horiz = Math.hypot(tx - g.position.x, tz - g.position.z);
+    const inCorr = g.position.x > 4.75 && g.position.z > 0.95 && g.position.z < 2.45;
+    let tx, ty, tz;
+    if(inCorr){
+      // جوه الكوريدور: الكاميرا تقعد في الممر نفسه على محوره الطويل،
+      // لأن ورا الضهر على المحور القصير بيخليها تطلع في الأوضة والحيطة تحجب اللاعب
+      const dLo = g.position.x - 5.3, dHi = 8.3 - g.position.x;
+      tx = (dLo >= dHi)
+        ? Math.max(5.3, g.position.x - 2.6)
+        : Math.min(8.3, g.position.x + 2.6);
+      tz = Math.min(2.45, Math.max(1.05, 1.72 + Math.sin(yaw) * 0.3));
+      ty = 2.55;
+    } else {
+      const c = this.pickCam(g.position.x, g.position.z, yaw, dist);
+      tx = c.x; tz = c.z;
+      ty = Math.min(2.45, 2.5 + Math.max(0, 2.9 - c.h) * 0.6);
     }
     const k = Math.min(1, dt*7);
     this.camera.position.x += (tx - this.camera.position.x) * k;
     this.camera.position.z += (tz - this.camera.position.z) * k;
     this.camera.position.y += (ty - this.camera.position.y) * k;
-    this.camera.lookAt(g.position.x, 1.05, g.position.z);
+    // الكوريدور ضيق، فبنوسّع زاوية الرؤية شوية عشان الجسم كله يبان
+    const wantFov = inCorr ? 80 : 55;
+    if(Math.abs(this.camera.fov - wantFov) > 0.05){
+      this.camera.fov += (wantFov - this.camera.fov) * Math.min(1, dt*5);
+      this.camera.updateProjectionMatrix();
+    }
+    this.camera.lookAt(g.position.x, inCorr ? 1.5 : 1.05, g.position.z);
   },
 
   async buildCharacters(){
