@@ -594,3 +594,14 @@ table.grid td{padding:.28rem .3rem;border-bottom:1px solid rgba(255,255,255,.05)
 .act-label{ font-size:.62rem; font-weight:700; color:#9fb6cc; letter-spacing:.02em; margin:.1rem 0 -.05rem; }
 .act-label.wide{ grid-column:span 2; }
 .desk-actions .btn.asked{ border-color:rgba(52,211,153,.45); color:#a7f3d0; }
+
+/* ===== UI5b: في الوضع الأفقي الأزرار كانت بتنزل تحت الشاشة — 3 أعمدة بدل 2 ===== */
+@media (min-aspect-ratio: 1/1){
+  #desk-body{ grid-template-columns:1fr 33%; }
+  .desk-actions{ grid-template-columns:repeat(3,1fr); }
+  .act-label{ font-size:.54rem; margin:.04rem 0 -.08rem; }
+  .act-label.wide{ grid-column:span 3; }
+  .desk-actions .btn.wide{ grid-column:span 1; }
+  .desk-actions .btn.wide.cam-need{ grid-column:span 3; }
+  .desk-actions .btn.mic{ grid-column:span 1; }
+}
