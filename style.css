@@ -266,7 +266,22 @@ table.grid td{padding:.28rem .3rem;border-bottom:1px solid rgba(255,255,255,.05)
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
 
 /* ---------- review ---------- */
-.review-card{margin:auto;width:min(94%,32rem);display:flex;flex-direction:column;gap:.45rem;padding:.8rem}
+.review-card{margin:auto;width:min(96%,34rem);display:flex;flex-direction:column;gap:.3rem;padding:.55rem .7rem}
+.rv-top{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.rv-score{text-align:center;line-height:1}
+.rv-score b{font-size:1.5rem;color:#f5c563;font-weight:800}
+.rv-score span{display:block;font-size:.55rem;color:#9fb0c6;margin-top:.15rem}
+.rv-grid{display:grid;grid-template-columns:1fr 1fr;gap:.18rem .45rem}
+.rv-grid .c{display:flex;justify-content:space-between;gap:.3rem;font-size:.62rem;background:rgba(255,255,255,.04);border-radius:.35rem;padding:.13rem .35rem}
+.rv-grid .c span{color:#9fb0c6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-money{display:grid;grid-template-columns:repeat(4,1fr);gap:.25rem}
+.rv-money>div{background:rgba(255,255,255,.05);border-radius:.4rem;padding:.18rem .25rem;text-align:center}
+.rv-money span{display:block;font-size:.5rem;color:#9fb0c6;margin-bottom:.1rem}
+.rv-money b{font-size:.66rem}
+.rv-money .tot b{color:#f5c563;font-size:.78rem}
+.rv-comment{font-size:.62rem;color:#cbd8e8;line-height:1.35}
+.rv-tags{display:flex;flex-wrap:wrap;gap:.25rem}
+.rv-tags:empty{display:none}
 .big-score{font-size:2.4rem;font-weight:800;color:#f5c563;line-height:1}
 .progress{height:.45rem;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
 .progress i{display:block;height:100%;background:linear-gradient(90deg,#34d399,#f5c563)}
