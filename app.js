@@ -1607,7 +1607,8 @@ function osBody(app){
       const expired = all0.filter(e=>e.status!=='سارية').length;
       const term = (OS.search||'').trim().toLowerCase();
       const all = term ? all0.filter(e => (e.name+' '+e.id+' '+e.dept+' '+(e.role||'')).toLowerCase().includes(term)) : all0;
-      const list = all.slice(p*per, p*per+per);
+      const perE = 5;
+      const list = all.slice(p*perE, p*perE+perE);
       return `<div class="tiny muted">${all0.length} موظف • ${expired} بطاقة منتهية — اضغط على أي موظف تشوف ملفه</div>
         <input id="emp-q" class="emp-search" value="${esc(OS.search||'')}" placeholder="دور بالاسم أو رقم الموظف">
         ${list.map(e => `<button class="emp-row" data-emp="${all0.indexOf(e)}">
@@ -1615,7 +1616,7 @@ function osBody(app){
             <span class="emp-main"><b>${esc(e.name)}</b><i>${esc(e.id)} • ${esc(e.dept)} • ${esc(e.role||'')}</i></span>
             <span class="tag ${e.status==='سارية'?'g':'r'}">${esc(e.status)}</span>
           </button>`).join('') || '<div class="tiny muted">مفيش نتايج للبحث</div>'}
-        ${pagerHTML(all.length, per)}`;
+        ${pagerHTML(all.length, perE)}`;
     }
     case 'permits': {
       const rows = D.permits.map(e => [e.name, e.zone, e.exp, e.status, e.ref]);
