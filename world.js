@@ -653,6 +653,7 @@ const World = {
     const made = this.mkChar ? this.mkChar(0, skinIdx) : null;
     if(!made) return null;
     const root = made.root;
+    root.userData.char = true;
     norm(root, 0.92);
     shadows(root, true, true);
     root.position.set(route[0].x, 0, route[0].z);
@@ -681,8 +682,39 @@ const World = {
         continue;
       }
       const step = Math.min(d, n.speed*dt);
-      n.root.position.x += dx/d*step;
-      n.root.position.z += dz/d*step;
+      const nx = n.root.position.x + dx/d*step;
+      const nz = n.root.position.z + dz/d*step;
+      const g = this.guard;
+      if(g){
+        // مساحة شخصية حوالين اللاعب: مفيش حد يزحم الكادر ولا يقف في وشه
+        const cur = Math.hypot(n.root.position.x - g.position.x, n.root.position.z - g.position.z);
+        if(cur < 1.75){
+          const ax = (n.root.position.x - g.position.x) || .001;
+          const az = (n.root.position.z - g.position.z) || .001;
+          const al = Math.hypot(ax, az);
+          const px = g.position.x + ax/al * 1.75, pz = g.position.z + az/al * 1.75;
+          if(this.walkable(px, pz)){
+            n.root.position.x = px; n.root.position.z = pz;
+            if(n.walk) n.walk.setEffectiveWeight(.6);
+            if(n.idle) n.idle.setEffectiveWeight(.4);
+          }
+          n.mixer.update(dt);
+          continue;
+        }
+        if(Math.hypot(nx - g.position.x, nz - g.position.z) < 1.75){
+          if(n.walk) n.walk.setEffectiveWeight(0);
+          if(n.idle){ if(n.idle.getEffectiveWeight() < .5) n.idle.reset(); n.idle.setEffectiveWeight(1); }
+          n.mixer.update(dt);
+          continue;
+        }
+        if(n.blockT){
+          n.blockT = 0;
+          if(n.walk) n.walk.setEffectiveWeight(1);
+          if(n.idle) n.idle.setEffectiveWeight(0);
+        }
+      }
+      n.root.position.x = nx;
+      n.root.position.z = nz;
       const target = Math.atan2(dx, dz);
       let a = target - n.root.rotation.y;
       while(a > Math.PI) a -= Math.PI*2;
@@ -802,35 +834,128 @@ const World = {
     return [Math.min(4.55-m, Math.max(-4.55+m, x)), Math.min(4.15-m, Math.max(-4.15+m, z))];
   },
   // اختار زاوية كاميرا بتبعد عن الحيطة بدل ما تطلع فوق دماغ اللاعب
-  // مفيش حد واقف بين الكاميرا واللاعب
+  // كل الشخصيات اللي في المكان غير اللاعب
+  chars(){
+    const list = (this.npcs || []).map(n => n.root);
+    if(this.visitorGroup) for(const c of this.visitorGroup.children) list.push(c);
+    if(this.visitor && list.indexOf(this.visitor) < 0) list.push(this.visitor);
+    return list;
+  },
+  // مفيش حد واقف بين الكاميرا واللاعب، ومفيش حد لازق في الكاميرا نفسها
   segClear(x, z, gx, gz){
     const dx = gx - x, dz = gz - z;
     const L2 = dx*dx + dz*dz || 1;
-    for(const n of (this.npcs || [])){
-      const px = n.root.position.x, pz = n.root.position.z;
-      if(Math.hypot(px - gx, pz - gz) < 1.0) continue;
+    for(const n of this.chars()){
+      const px = n.position.x, pz = n.position.z;
+      if(Math.hypot(px - x, pz - z) < 2.9) return false;   // حد جنب الكاميرا: دراعه هيملا الكادر
+      if(Math.hypot(px - gx, pz - gz) < 1.0) continue;     // واقف عند اللاعب نفسه
       let t = ((px - x)*dx + (pz - z)*dz) / L2;
       t = Math.max(0, Math.min(1, t));
-      if(t < .1 || t > .95) continue;
+      if(t < .05 || t > .95) continue;
       const d = Math.hypot(px - (x + t*dx), pz - (z + t*dz));
-      if(d < .9) return false;
+      if(d < 1.0) return false;                            // واقف على الخط بينهم
     }
     return true;
   },
-  pickCam(gx, gz, yaw, dist){
-    // بندور على أبعد مكان فاضي حوالين اللاعب، ونلف بالكاميرا على الحيطة
-    // بدل ما نرفعها فوق دماغه
-    const offs = [0, .4, -.4, .8, -.8, 1.15, -1.15, 1.5, -1.5, 1.9, -1.9, 2.4, -2.4, 3.14];
-    let best = null, clear = null;
-    for(const o of offs){
-      const [x, z] = this.clampCam(gx - Math.sin(yaw + o) * dist, gz - Math.cos(yaw + o) * dist);
-      const h = Math.hypot(x - gx, z - gz);
-      if(!best || h > best.h + .001) best = { x, z, h };
-      const ok = this.segClear(x, z, gx, gz);
-      if(ok && (!clear || h > clear.h + .001)) clear = { x, z, h };
-      if(ok && h >= Math.min(3.2, dist - .4)) return { x, z, h };
+  // كل حاجة ممكن تحجب الكاميرا (حيطان وأثاث) من غير الشخصيات
+  blockers(){
+    if(this._blk) return this._blk;
+    const list = [];
+    for(const c of this.scene.children){
+      if(c === this.guard || c === this.camera) continue;
+      if(c.userData && c.userData.char) continue;
+      if(!(c.isMesh || c.isGroup)) continue;
+      list.push(c);
     }
-    return (clear && clear.h > 2.4) ? clear : best;
+    this._blk = list;
+    return list;
+  },
+  // صناديق الأثاث والحيطان، عشان الكاميرا ما تقعدش جوه ترابيزة
+  props(){
+    if(this._pr) return this._pr;
+    const list = [];
+    this.scene.updateMatrixWorld(true);
+    this.scene.traverse(o=>{
+      if(!o.isMesh || !o.geometry) return;
+      let p = o, skip = false;
+      while(p){ if(p.userData && p.userData.char){ skip = true; break; } if(p === this.scene) break; p = p.parent; }
+      if(skip) return;
+      if(!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
+      if(bb.max.y < .5 || bb.min.y > 2.0) return;         // سقف وأرضية مش مشكلة
+      const sx = bb.max.x - bb.min.x, sz = bb.max.z - bb.min.z;
+      if(sx*sz < .05) return;                             // حاجات صغيرة
+      list.push(bb);
+    });
+    this._pr = list;
+    return list;
+  },
+  inProp(x, z){
+    for(const b of this.props()){
+      if(x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) return true;
+    }
+    return false;
+  },
+  // الكاميرا مش جوه حيطة ولا ورا مكتب
+  camClear(x, z, gx, gz){
+    const ray = this._ray || (this._ray = new THREE.Raycaster());
+    const o = new THREE.Vector3(x, 1.62, z);
+    const d = new THREE.Vector3(gx, 1.15, gz).sub(o);
+    const L = d.length();
+    if(L < .9) return false;
+    ray.set(o, d.normalize());
+    ray.far = L - .5;
+    try{ return ray.intersectObjects(this.blockers(), false).length === 0; }catch(e){ return true; }
+  },
+  // كام واحد واقف في الكادر بين الكاميرا واللاعب
+  crowd(x, z, gx, gz){
+    const dx = gx - x, dz = gz - z;
+    const L = Math.hypot(dx, dz) || 1;
+    const ux = dx/L, uz = dz/L;
+    let c = 0;
+    for(const n of this.chars()){
+      const vx = n.position.x - x, vz = n.position.z - z;
+      const d = Math.hypot(vx, vz) || 1;
+      if(d > L + 1.0) continue;
+      if((vx*ux + vz*uz)/d > .55) c++;
+    }
+    return c;
+  },
+  pickCam(gx, gz, yaw, dist){
+    // بندور على أفضل مكان للكاميرا: بعيد عن اللاعب، بعيد عن الناس،
+    // ومحدش واقف بينها وبينه. بنلف حواليه بدل ما نرفعها فوق دماغه
+    const offs = [];
+    for(let i = 0; i <= 11; i++){ offs.push(i*.28); if(i) offs.push(-i*.28); }
+    let best = null;
+    for(const d of [dist, dist + .9]){
+      for(const o of offs){
+        const [x, z] = this.clampCam(gx - Math.sin(yaw + o) * d, gz - Math.cos(yaw + o) * d);
+        const h = Math.hypot(x - gx, z - gz);
+        if(h < 2.6) continue;
+        if(this.inProp(x, z)) continue;
+        if(!this.pathClear(x, z, gx, gz)) continue;
+        let minC = 9;
+        for(const c of this.chars()){
+          const dd = Math.hypot(c.position.x - x, c.position.z - z);
+          if(dd < minC) minC = dd;
+        }
+        const cr = this.crowd(x, z, gx, gz);
+        const score = Math.min(h, 4.6) + Math.min(minC, 3.2) * 1.1 - cr * 2.2;
+        if(!best || score > best.score) best = { x, z, h, score };
+        if(score > 7.9 && h >= 3.2) return { x, z, h };
+      }
+    }
+    return best || { x: gx, z: gz + dist, h: dist };
+  },
+  // الخط بين الكاميرا واللاعب فاضي من الأثاث والحيطان
+  pathClear(x, z, gx, gz){
+    const L = Math.hypot(gx - x, gz - z);
+    const steps = Math.max(2, Math.round(L / .45));
+    for(let i = 1; i < steps; i++){
+      const t = i / steps;
+      if(this.inProp(x + (gx - x)*t, z + (gz - z)*t)) return false;
+    }
+    return true;
   },
   updateCam(dt){
     const g = this.guard; if(!g) return;
@@ -843,25 +968,29 @@ const World = {
     const yaw = (this.camYaw||0) + (this.drag.x * 1.6) + (this.orbit||0);
     const dist = 3.9;
     const EYE = 1.62;                 // مستوى الكتف: كاميرا شخص ثالث عادية
-    const inCorr = g.position.x > 4.75 && g.position.z > 0.95 && g.position.z < 2.45;
-    let tx, ty, tz, lookY, wantFov;
-    if(inCorr){
-      // جوه الكوريدور: الكاميرا تقعد في الممر نفسه على محوره الطويل،
-      // لأن ورا الضهر على المحور القصير بيخليها تطلع في الأوضة والحيطة تحجب اللاعب
-      // الكاميرا ما تخرجش من بق الممر، وإلا حيطة الباب تحجب اللاعب
-      const dLo = g.position.x - 5.15, dHi = 8.8 - g.position.x;
-      tx = (dLo >= dHi)
-        ? Math.max(5.15, g.position.x - 3.2)
-        : Math.min(8.8, g.position.x + 3.2);
-      tz = 1.72;   // نص عرض الممر بالظبط، عشان عمود البوابة ما يحجبش الكاميرا
-      ty = EYE; lookY = 1.2; wantFov = 62;
-    } else {
-      const c = this.pickCam(g.position.x, g.position.z, yaw, dist);
-      tx = c.x; tz = c.z;
-      ty = EYE; lookY = 1.32;
-      // لو المكان زنقة والكاميرا قربت، نوسّع الزاوية شوية عشان الجسم كله يبان
-      wantFov = c.h < 3.2 ? 68 : 55;
+    // الحساب تقيل شوية (فيه raycast)، فبنعمله كل ربع ثانية
+    this._camTick = (this._camTick || 0) - dt;
+    if(!this._ct || this._camTick <= 0){
+      this._camTick = .25;
+      const inCorr = g.position.x > 4.75 && g.position.z > 0.95 && g.position.z < 2.45;
+      let tx, ty, tz, lookY, wantFov;
+      if(inCorr){
+        const dLo = g.position.x - 5.15, dHi = 8.8 - g.position.x;
+        tx = (dLo >= dHi)
+          ? Math.max(5.15, g.position.x - 3.2)
+          : Math.min(8.8, g.position.x + 3.2);
+        tz = 1.72;
+        ty = EYE; lookY = 1.2; wantFov = 62;
+      } else {
+        const c = this.pickCam(g.position.x, g.position.z, yaw, dist);
+        tx = c.x; tz = c.z;
+        ty = EYE; lookY = 1.32;
+        wantFov = c.h < 3.2 ? 68 : 55;
+      }
+      this._ct = { tx, ty, tz, lookY, wantFov };
     }
+    const tx = this._ct.tx, ty = this._ct.ty, tz = this._ct.tz;
+    const lookY = this._ct.lookY, wantFov = this._ct.wantFov;
     const k = Math.min(1, dt*7);
     this.camera.position.x += (tx - this.camera.position.x) * k;
     this.camera.position.z += (tz - this.camera.position.z) * k;
@@ -927,7 +1056,7 @@ const World = {
     gd.root.rotation.y = Math.PI - 0.12;
     ground(gd.root, 0);
     this.scene.add(gd.root);
-    this.guard = gd.root; this.guardMixer = gd.mixer;
+    this.guard = gd.root; this.guardMixer = gd.mixer; this.guard.userData.char = true;
     const aIdle = idleClip ? gd.mixer.clipAction(idleClip) : null;
     const aWalk = walkClip ? gd.mixer.clipAction(walkClip) : null;
     if(aIdle){ aIdle.play(); aIdle.setEffectiveWeight(1); }
@@ -935,11 +1064,13 @@ const World = {
     this.actions = { idle:aIdle, walk:aWalk };
     this.camYaw = gd.root.rotation.y;
 
+    // الأوضة اتبنت خلاص: نعيد حساب صناديق الأثاث للكاميرا
+    this._pr = null; this._blk = null;
     // موظفين بيتحركوا في المكان
     try{
-      this.spawnNpc([{x:-3.6,z:1.6},{x:-3.6,z:-2.0},{x:-2.2,z:-2.0},{x:-2.2,z:1.6}], 0.85, 2);
+      this.spawnNpc([{x:-2.8,z:2.5},{x:-2.8,z:-2.0},{x:-1.3,z:-2.0},{x:-1.3,z:2.5}], 0.85, 2);
       this.spawnNpc([{x:3.2,z:0.4},{x:3.2,z:-2.2},{x:1.9,z:-0.6},{x:2.6,z:1.4}], 0.75, 3);
-      this.spawnNpc([{x:-2.9,z:2.9},{x:2.9,z:2.9},{x:2.9,z:1.6},{x:-2.9,z:1.6}], 0.8, 0);
+      this.spawnNpc([{x:-2.0,z:2.9},{x:2.9,z:2.9},{x:2.9,z:1.6},{x:-2.0,z:1.6}], 0.8, 0);
       this.spawnNpc([{x:-1.1,z:2.7},{x:2.7,z:2.7},{x:2.7,z:0.3},{x:-1.1,z:0.3}], 0.7, 1);
       report.ok.push('npcs');
     }catch(e){ report.failed.push('npcs'); }
