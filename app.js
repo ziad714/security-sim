@@ -535,7 +535,7 @@ function buildShift(){
   S.cur = {
     cid:c.id, day:S.day, clock:8*60, target, done:0,
     visitors:visitorList, idx:0,
-    stats:{ correct:0, wrong:0, partial:0, incidents:0, camOk:0, camBad:0, alertsPending:0, breakTaken:false },
+    stats:{ correct:0, wrong:0, partial:0, incidents:0, camOk:0, camBad:0, alertsPending:0, breakTaken:false, patrol:0 },
     camEvents: makeCamEvents(c, 2),
     camDone:0,
     log:[], startedAt:Date.now(), finished:false
@@ -815,6 +815,18 @@ const KEY_LIST = [
   { id:'k4', n:'غرفة السيرفر' },
   { id:'k5', n:'المكتب الإداري' }
 ];
+function doPatrol(){
+  const q = S.cur;
+  if(!q) return;
+  q.stats.patrol = (q.stats.patrol||0) + 1;
+  const t = fmtClock(q.clock);
+  S.logs.patrols = S.logs.patrols || [];
+  S.logs.patrols.push({ d:S.day, t, who:S.player.name || 'الحارس', what:'دورية' });
+  q.clock += 5;
+  const cl = $('#hud-clock'); if(cl) cl.textContent = fmtClock(q.clock);
+  toast('سجلت دورية الساعة ' + t + ' — دوريات النهاردة: ' + q.stats.patrol, 'good', 1800);
+  save();
+}
 function hasKey(id){ return !!(S.keyLog && S.keyLog.out && S.keyLog.out[id]); }
 function openCCTV(){
   if(!hasKey('k2')){
@@ -863,6 +875,7 @@ function doInteract(){
   if(!z){ toast('مفيش حاجة قريبة منك', 'info', 1400); return; }
   if(z.id === 'cam'){ openCCTV(); return; }
   if(z.id === 'keys'){ openKeys(); return; }
+  if(z.id === 'patrol'){ doPatrol(); return; }
   if(z.id === 'gate'){
     if(World._visitorGateCb){
       const cb = World._visitorGateCb; World._visitorGateCb = null;
@@ -1445,9 +1458,12 @@ function osBody(app){
     }
     case 'archive': {
       const rows = (S.history||[]).slice().reverse().map(h => [h.d||'-', h.t||'']);
+      const pat = ((S.logs&&S.logs.patrols)||[]).slice().reverse().slice(0,5).map(x => [x.d+' • '+x.t, x.who||'—']);
       return `<div class="tiny muted">أرشيف الورديات والقرارات السابقة</div>
         ${tableHTML(['اليوم','التفاصيل'], rows.slice(p*per,p*per+per), 'مفيش أرشيف لسه')}
-        ${pagerHTML(rows.length, per)}`;
+        ${pagerHTML(rows.length, per)}
+        <div class="tiny muted" style="margin-top:.4rem">سجل الدوريات</div>
+        ${tableHTML(['الوقت','الحارس'], pat, 'مفيش دوريات مسجلة')}`;
     }
     case 'stats': {
       const acc = q.stats.correct + q.stats.wrong + q.stats.partial;
@@ -1531,11 +1547,11 @@ function endShift(){
   const acc = q.stats.correct + q.stats.wrong + q.stats.partial;
   const accPct = acc ? Math.round(((q.stats.correct + q.stats.partial*0.5) / acc) * 100) : 0;
   const base = Math.round(c.salary / 26 * RANKS[p.rank].mul);
-  const bonus = q.stats.correct * 12 + q.stats.camOk * 15;
+  const bonus = q.stats.correct * 12 + q.stats.camOk * 15 + (q.stats.patrol||0) * 8;
   const pendAppr = (q.approvals||[]).filter(a=>a.state==='pending').length;
   const penalty = q.stats.wrong * 15 + q.stats.camBad * 25 + pendAppr * 10;
   const pay = Math.max(0, base + bonus - penalty);
-  q.report = { accPct, base, bonus, penalty, pay };
+  q.report = { accPct, base, bonus, penalty, pay, patrol:q.stats.patrol||0 };
   p.money += pay;
   p.shifts++;
   p.xp += 10;
@@ -1563,29 +1579,33 @@ function renderReview(){
     : 'أداء ضعيف النهاردة. لازم تراجع الإجراءات قبل الوردية الجاية.';
   $('#review-body').innerHTML = `
     <div class="review-card">
-      <div class="row" style="justify-content:space-between">
+      <div class="rv-top">
         <div><b>تقرير الوردية</b><div class="tiny muted">${c.name} • اليوم ${q.day}</div></div>
-        <div style="text-align:center"><div class="big-score">${r.accPct}%</div><div class="tiny muted">دقة القرار</div></div>
+        <div class="rv-score"><b>${r.accPct}%</b><span>دقة القرار</span></div>
       </div>
       <div class="progress"><i style="width:${r.accPct}%"></i></div>
-      <div class="card" style="padding:.5rem;display:flex;flex-direction:column;gap:.2rem">
-        <div class="row" style="justify-content:space-between"><span class="tiny muted">قرارات صح</span><b>${q.stats.correct}</b></div>
-        <div class="row" style="justify-content:space-between"><span class="tiny muted">مقبولة جزئياً</span><b>${q.stats.partial}</b></div>
-        <div class="row" style="justify-content:space-between"><span class="tiny muted">قرارات غلط</span><b style="color:#fca5a5">${q.stats.wrong}</b></div>
-        <div class="row" style="justify-content:space-between"><span class="tiny muted">تنبيهات كاميرات</span><b>${q.stats.camOk} صح / ${q.stats.camBad} ضاعت</b></div>
-        <div class="row" style="justify-content:space-between"><span class="tiny muted">موافقات اتعاملت</span><b>${(q.approvals||[]).filter(a=>a.state!=='pending').length} / ${(q.approvals||[]).length}</b></div>
-        <div class="row" style="justify-content:space-between"><span class="tiny muted">رسائل اتقريت</span><b>${(q.msgs||[]).filter(m=>m.read).length} / ${(q.msgs||[]).length}</b></div>
+      <div class="rv-grid">
+        <div class="c"><span>قرارات صح</span><b>${q.stats.correct}</b></div>
+        <div class="c"><span>مقبولة جزئياً</span><b>${q.stats.partial}</b></div>
+        <div class="c"><span>قرارات غلط</span><b style="color:#fca5a5">${q.stats.wrong}</b></div>
+        <div class="c"><span>تنبيهات صح</span><b>${q.stats.camOk}</b></div>
+        <div class="c"><span>تنبيهات ضاعت</span><b style="color:#fca5a5">${q.stats.camBad}</b></div>
+        <div class="c"><span>موافقات</span><b>${(q.approvals||[]).filter(x=>x.state!=='pending').length}/${(q.approvals||[]).length}</b></div>
+        <div class="c"><span>رسائل مقروءة</span><b>${(q.msgs||[]).filter(m=>m.read).length}/${(q.msgs||[]).length}</b></div>
+        <div class="c"><span>دوريات</span><b>${r.patrol||0}</b></div>
       </div>
-      <div class="card" style="padding:.5rem;display:flex;flex-direction:column;gap:.2rem">
-        <div class="row" style="justify-content:space-between"><span class="tiny muted">أساس اليومية</span><b>${money(r.base)}</b></div>
-        <div class="row" style="justify-content:space-between"><span class="tiny muted">مكافآت</span><b style="color:#6ee7b7">+${money(r.bonus)}</b></div>
-        <div class="row" style="justify-content:space-between"><span class="tiny muted">خصومات</span><b style="color:#fca5a5">-${money(r.penalty)}</b></div>
-        <div class="row" style="justify-content:space-between"><span style="font-size:.85rem">إجمالي النهاردة</span><b style="font-size:1rem;color:#f5c563">${money(r.pay)}</b></div>
+      <div class="rv-money">
+        <div><span>أساس اليومية</span><b>${money(r.base)}</b></div>
+        <div><span>مكافآت</span><b style="color:#6ee7b7">+${money(r.bonus)}</b></div>
+        <div><span>خصومات</span><b style="color:#fca5a5">-${money(r.penalty)}</b></div>
+        <div class="tot"><span>إجمالي النهاردة</span><b>${money(r.pay)}</b></div>
       </div>
-      <div class="tiny" style="color:#cbd8e8;line-height:1.5">🧑‍💼 <b>المشرف:</b> ${comment}</div>
-      ${q.promoted?`<div class="tag g">🏅 اترقيت لـ ${q.promoted}</div>`:''}
-      ${q.fired?`<div class="tag r">⛔ اتفصلت — ارجع لسوق الوظائف</div>`:''}
-      ${p.warnings?`<div class="tag r">إنذارات: ${p.warnings}/3</div>`:''}
+      <div class="rv-comment">🧑‍💼 <b>المشرف:</b> ${comment}</div>
+      <div class="rv-tags">
+        ${q.promoted?`<div class="tag g">🏅 اترقيت لـ ${q.promoted}</div>`:''}
+        ${q.fired?`<div class="tag r">⛔ اتفصلت — ارجع لسوق الوظائف</div>`:''}
+        ${p.warnings?`<div class="tag r">إنذارات: ${p.warnings}/3</div>`:''}
+      </div>
       <button class="btn primary" id="rev-next">${q.fired?'سوق الوظائف':'اليوم التالي'}</button>
     </div>`;
   $('#rev-next').onclick = () => {
