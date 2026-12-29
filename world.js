@@ -1087,7 +1087,7 @@ const World = {
     this.skins = [];
     try{
       const tl = new THREE.TextureLoader();
-      for(const name of ['adventurer','criminal-masculine','cyborg-feminine','skater-feminine','skater-masculine']){
+      for(const name of ['adventurer','criminal-masculine','cyborg-feminine','skater-feminine','skater-masculine','supervisor']){   // SUP3: سكين المشرف بسترة فسفورية
         const tex = await tl.loadAsync('assets3/skins/' + name + '.png');
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.flipY = false;
@@ -1136,6 +1136,8 @@ const World = {
       this.spawnNpc([{x:3.2,z:0.4},{x:3.2,z:-2.2},{x:2.95,z:-2.35,look:[3.7,-2.4],wait:4.5},{x:1.9,z:-0.6},{x:2.6,z:1.4}], 0.75, 3);
       this.spawnNpc([{x:-2.0,z:2.9},{x:-3.5,z:2.6,look:[-4.35,2.7],wait:4.0},{x:2.9,z:2.9},{x:2.9,z:1.6},{x:-2.0,z:1.6}], 0.8, 0);
       this.spawnNpc([{x:-1.1,z:2.7},{x:2.7,z:2.7},{x:2.7,z:0.3},{x:1.3,z:-3.4,look:[0.2,-2.8],wait:4.5},{x:-1.1,z:0.3}], 0.7, 1);
+      // SUP3: المشرف — سكين مختلف (سترة فسفورية) ومساره أهدى وبيقف يبص على باب غرفة المراقبة
+      this.spawnNpc([{x:-2.0,z:-2.9},{x:-2.55,z:-2.55,look:[-3.3,-3.7],wait:5.5},{x:-0.9,z:-1.6},{x:-2.4,z:-1.2}], 0.55, 5);
       report.ok.push('npcs');
     }catch(e){ report.failed.push('npcs'); }
 
