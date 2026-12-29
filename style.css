@@ -513,3 +513,13 @@ table.grid td{padding:.28rem .3rem;border-bottom:1px solid rgba(255,255,255,.05)
 .map-legend .dot.npc{background:#60a5fa}
 .map-legend .dot.vis{background:#fbbf24}
 .map-legend .dot.zone{background:#38bdf8}
+
+/* ---------- مؤشر الأداء + السجل الوظيفي ---------- */
+.perf{position:relative;display:flex;align-items:center;gap:.28rem;padding:.12rem .45rem .2rem;border-radius:.5rem;background:rgba(255,255,255,.06);overflow:hidden}
+.perf b{font-size:.8rem;line-height:1;color:#e6f0fb}
+.perf span{font-size:.48rem;color:#9fb0c6;white-space:nowrap}
+.perf i{position:absolute;left:0;right:auto;bottom:0;height:2px;background:#34d399}
+.perf.mid i{background:#f5b942}
+.perf.bad i{background:#f87171}
+.perf.bad b{color:#fca5a5}
+.career-grid{display:grid;grid-template-columns:1fr 1fr;gap:.35rem}
