@@ -84,7 +84,7 @@ function tone(freq, dur, type='sine', vol=0.06, slideTo){
     g.gain.setValueAtTime(0.0001, a.currentTime);
     g.gain.exponentialRampToValueAtTime(vol, a.currentTime + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
-    o.connect(g); g.connect(MASTER);
+    o.connect(g); g.connect(window.__sink || MASTER);   // SND1: ممكن يعدي على panner
     o.start(); o.stop(a.currentTime + dur + 0.03);
     window.__sfx = (window.__sfx||0) + 1;
   }catch(e){}
@@ -97,7 +97,7 @@ function burst(dur=0.08, cutoff=1200, vol=0.12){
     const g = a.createGain();
     g.gain.setValueAtTime(vol, a.currentTime);
     g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
-    src.connect(f); f.connect(g); g.connect(MASTER);
+    src.connect(f); f.connect(g); g.connect(window.__sink || MASTER);   // SND1: panner
     src.start(); src.stop(a.currentTime + dur + 0.03);
     window.__sfx = (window.__sfx||0) + 1;
   }catch(e){}
@@ -112,7 +112,52 @@ const sndDoor   = () => { tone(120,.2,'sine',0.09,70); burst(.18, 520, .07); };
 const sndAlert  = () => { tone(880,.1,'square',.05); setTimeout(()=>tone(660,.14,'square',.05),110); };
 const sndPatrol = () => { tone(980,.06,'triangle',.05); setTimeout(()=>tone(1240,.08,'triangle',.05),70); };
 const sndRadio  = () => { burst(.05, 2400, .07); setTimeout(()=>tone(1400,.04,'square',.03),60); };
+/* SND1: مؤثرات في مكانها في العالم — الصوت بيقرب ويبعد وبيتوزع يمين وشمال حسب الكاميرا */
+window.__sfxLog = [];
+function sfxPan(p){
+  const a = ac(); if(!a) return null;
+  try{ const n = a.createStereoPanner(); n.pan.value = Math.max(-1, Math.min(1, p)); n.connect(MASTER); return n; }catch(e){ return null; }
+}
+const SFX_LIB = {
+  step:  (v) => burst(0.06, 640, 0.075*v),
+  door:  (v) => { tone(130, .22, 'sine', .085*v, 72); burst(.20, 480, .055*v); },
+  gate:  (v) => { burst(.05, 2600, .06*v); tone(1180, .05, 'square', .03*v); },
+  chime: (v) => { tone(740,.11,'sine',.06*v); setTimeout(()=>tone(988,.13,'sine',.05*v),110); setTimeout(()=>tone(1245,.16,'sine',.04*v),240); },
+  radio: (v) => { burst(.05, 2400, .05*v); setTimeout(()=>tone(1400,.04,'square',.025*v),60); },
+  key:   (v) => { tone(2100,.05,'triangle',.05*v); setTimeout(()=>tone(2900,.06,'triangle',.04*v),45); },
+  alert: (v) => { tone(880,.1,'square',.05*v); setTimeout(()=>tone(660,.14,'square',.05*v),110); }
+};
+window.sfxAt = function(name, x, z){
+  const fn = SFX_LIB[name]; if(!fn) return 0;
+  const w = window.World;
+  let d = 8, pan = 0;
+  try{
+    const c = w && w.camera;
+    // الأذن هي اللاعب نفسه مش الكاميرا (الكاميرا بتتأخر لما اللاعب يتحرك بسرعة)
+    const gp = w && w.guard ? w.guard.position : null;
+    const cx = gp ? gp.x : (c ? c.position.x : 0);
+    const cz = gp ? gp.z : (c ? c.position.z : 0);
+    const dx = x - cx, dz = z - cz;
+    d = Math.hypot(dx, dz);
+    if(c && window.THREE){
+      const f = new window.THREE.Vector3(); c.getWorldDirection(f);
+      const fl = Math.hypot(f.x, f.z) || 1;
+      pan = Math.max(-1, Math.min(1, (dx * (-f.z/fl) + dz * (f.x/fl)) / Math.max(1.2, d)));
+    }
+  }catch(e){}
+  const near = Math.max(0, 1 - Math.max(0, d - 1.4) / 8.5);
+  const v = Math.pow(near, 1.5);
+  if(window.__sfxLog && window.__sfxLog.length < 800) window.__sfxLog.push({ n:name, d:+d.toFixed(2), p:+pan.toFixed(2), v:+v.toFixed(2) });
+  if(v < 0.05) return 0;
+  const pn = sfxPan(pan);
+  const prev = window.__sink;
+  if(pn) window.__sink = pn;
+  try{ fn(v); } finally { window.__sink = prev; }
+  if(pn) setTimeout(()=>{ try{ pn.disconnect(); }catch(e){} }, 800);
+  return v;
+};
 window.sfxStep = sndStep;
+
 function startAmb(){
   const a = ac(); if(!a || AMB) return;
   try{
