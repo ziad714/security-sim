@@ -1193,16 +1193,21 @@ function paintActions(){
         ? `<button class="btn blue sm wide cam-need" data-act="cam">📷 شوف كاميرا ${esc(v.cam.zone)} (لازم)</button>`
         : `<button class="btn ghost sm wide cam-need" data-act="needkey">🔒 محتاج مفتاح غرفة المراقبة</button>`)
     : '';
+  // UI5: الزائر — علامة ✓ على اللي سألته، وفصل واضح بين «اسأل» و«القرار»
+  const ok = k => (v.asked && v.asked[k]) ? ' ✓' : '';
   box.innerHTML = camBtn + `
-    <button class="btn ghost sm" data-act="askId" ${done?'disabled':''}>🪪 البطاقة</button>
-    <button class="btn ghost sm" data-act="askAppt" ${done?'disabled':''}>📅 الموعد</button>
-    <button class="btn ghost sm" data-act="askPurpose" ${done?'disabled':''}>❓ الغرض</button>
-    <button class="btn ghost sm" data-act="askPermit" ${done?'disabled':''}>📄 التصريح</button>
+    <div class="act-label wide">اسأل الأول</div>
+    <button class="btn ghost sm${ok('id')?' asked':''}" data-act="askId" ${done?'disabled':''}>🪪 البطاقة${ok('id')}</button>
+    <button class="btn ghost sm${ok('appt')?' asked':''}" data-act="askAppt" ${done?'disabled':''}>📅 الموعد${ok('appt')}</button>
+    <button class="btn ghost sm${ok('purpose')?' asked':''}" data-act="askPurpose" ${done?'disabled':''}>❓ الغرض${ok('purpose')}</button>
+    <button class="btn ghost sm${ok('permit')?' asked':''}" data-act="askPermit" ${done?'disabled':''}>📄 التصريح${ok('permit')}</button>
+    <div class="act-label wide">القرار</div>
     <button class="btn green sm" data-act="allow" ${done?'disabled':''}>✅ دخول</button>
     <button class="btn red sm" data-act="refuse" ${done?'disabled':''}>⛔ رفض</button>
-    <button class="btn blue sm" data-act="temp" ${done?'disabled':''}>🎫 تصريح مؤقت</button>
+    <button class="btn blue sm wide" data-act="temp" ${done?'disabled':''}>🎫 تصريح مؤقت</button>
+    <div class="act-label wide">تصعيد</div>
     <button class="btn ghost sm" data-act="call" ${done?'disabled':''}>☎️ اتصال</button>
-    <button class="btn ghost sm wide" data-act="escalate" ${done?'disabled':''}>🚨 بلّغ المشرف</button>
+    <button class="btn ghost sm" data-act="escalate" ${done?'disabled':''}>🚨 المشرف</button>
     <button class="btn ghost sm wide mic" id="mic-btn" ${done?'disabled':''}>🎤 اتكلم بصوتك</button>`;
   $$('[data-act]', box).forEach(b => b.onclick = () => act(b.dataset.act));
   const mb = $('#mic-btn', box);
