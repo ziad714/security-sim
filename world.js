@@ -566,18 +566,18 @@ const World = {
     r.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.05;
+    r.toneMappingExposure = 1.22;
     const sc = new THREE.Scene();
     sc.fog = new THREE.Fog(0x0a1220, 8, 20);
     const cam = new THREE.PerspectiveCamera(48, 1, .1, 60);
-    sc.add(new THREE.HemisphereLight(0xcfe2ff, 0x3a4757, 3.4));
+    sc.add(new THREE.HemisphereLight(0xcfe2ff, 0x3a4757, 4.1));
     const dl = new THREE.DirectionalLight(0xfff2d0, 1.8); dl.position.set(2,5,3); sc.add(dl);
     const pl = new THREE.PointLight(0x9ecbff, 30, 12, 2); pl.position.set(0,2.4,-3.2); sc.add(pl);
     const pl2 = new THREE.PointLight(0xffe2b0, 26, 12, 2); pl2.position.set(-1.4,2.6,0.8); sc.add(pl2);
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(10,9), new THREE.MeshStandardMaterial({ color:0x2b3a4d, roughness:.5, metalness:.2 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(16,14), new THREE.MeshStandardMaterial({ color:0x2b3a4d, roughness:.5, metalness:.2 }));
     floor.rotation.x = -Math.PI/2; sc.add(floor);
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(10,3,.18), new THREE.MeshStandardMaterial({ color:0x36444f, roughness:.9 }));
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(16,3.4,.18), new THREE.MeshStandardMaterial({ color:0x36444f, roughness:.9 }));
     wall.position.set(0,1.5,-4.4); sc.add(wall);
     const led = new THREE.Mesh(new THREE.BoxGeometry(8,.06,.06), new THREE.MeshStandardMaterial({ color:0xf5b942, emissive:0xf5b942, emissiveIntensity:2 }));
     led.position.set(0,2.55,-4.3); sc.add(led);
@@ -613,7 +613,7 @@ const World = {
       const skinTex = await skin.loadAsync('assets3/skins/adventurer.png');
       skinTex.colorSpace = THREE.SRGBColorSpace; skinTex.flipY = false;
       root.traverse(o => { if(o.isMesh && o.material){ o.material = o.material.clone(); o.material.map = skinTex; o.material.color = new THREE.Color(0xffffff); o.material.needsUpdate = true; } });
-      root.position.set(0.25, 0, -1.25); root.rotation.y = Math.PI - 0.2; ground(root,0); sc.add(root);
+      root.position.set(-0.05, 0, -3.05); root.rotation.y = 0.05; ground(root,0); sc.add(root);
       const mx = new THREE.AnimationMixer(root);
       const cl = idle.find(a => /idle/i.test(a.name)) || idle[0];
       if(cl) mx.clipAction(cl).play();
@@ -634,9 +634,9 @@ const World = {
         requestAnimationFrame(tick);
         const t = (performance.now()-t0)/1000;
         if(this._pvMixer) this._pvMixer.update(0.016);
-        const a = 0.62 + Math.sin(t*0.16)*0.14;
-        this._pvCam.position.set(Math.sin(a)*5.2, 2.45 + Math.sin(t*0.3)*0.05, -1.0 + Math.cos(a)*5.2);
-        this._pvCam.lookAt(-0.9, 1.2, -3.4);
+        const a = 0.26 + Math.sin(t*0.16)*0.06;
+        this._pvCam.position.set(Math.sin(a)*5.4, 1.85 + Math.sin(t*0.3)*0.04, -3.0 + Math.cos(a)*5.4);
+        this._pvCam.lookAt(-0.05, 1.05, -3.1);
         this._pvR.render(this._pvScene, this._pvCam);
       };
       tick();
