@@ -679,7 +679,7 @@ const World = {
       const d = Math.hypot(dx,dz);
       if(d < 0.12){
         n.i = (n.i + 1) % n.route.length;
-        n.wait = (n.waitBase || 1.6) + Math.random()*2.2;
+        n.wait = 1.6 + Math.random()*2.2;
         if(n.walk) n.walk.setEffectiveWeight(0);
         if(n.idle){ n.idle.reset(); n.idle.setEffectiveWeight(1); }
         continue;
@@ -930,11 +930,16 @@ const World = {
     const offs = [];
     for(let i = 0; i <= 11; i++){ offs.push(i*.28); if(i) offs.push(-i*.28); }
     const cands = [];
+    // CAMRG2: الكاميرا تفضل في نفس الجزء اللي فيه اللاعب: مينفعش تروح في الكوريدور
+    // وهي بتصوّر حد جوه الأوضة، وإلا الحيطة هتغطي نص الكادر
+    const inCorr = (x, z) => (x >= 4.6 && z > 0.95 && z < 2.45);
+    const gCorr = inCorr(gx, gz);
     for(const d of [dist, dist + .9]){
       for(const o of offs){
         const [x, z] = this.clampCam(gx - Math.sin(yaw + o) * d, gz - Math.cos(yaw + o) * d);
         const h = Math.hypot(x - gx, z - gz);
         if(h < 2.6) continue;
+        if(inCorr(x, z) !== gCorr) continue;
         if(this.inProp(x, z)) continue;
         if(!this.pathClear(x, z, gx, gz)) continue;
         let minC = 9;
@@ -1113,25 +1118,6 @@ const World = {
       this.spawnNpc([{x:3.2,z:0.4},{x:3.2,z:-2.2},{x:1.9,z:-0.6},{x:2.6,z:1.4}], 0.75, 3);
       this.spawnNpc([{x:-2.0,z:2.9},{x:2.9,z:2.9},{x:2.9,z:1.6},{x:-2.0,z:1.6}], 0.8, 0);
       this.spawnNpc([{x:-1.1,z:2.7},{x:2.7,z:2.7},{x:2.7,z:0.3},{x:-1.1,z:0.3}], 0.7, 1);
-      // المشرف: بيلف على الأوضة على مهله وبيمسك كليب بورد  SUPV2
-      const sup = this.spawnNpc([{x:-2.9,z:-1.9},{x:2.4,z:-1.9},{x:2.4,z:2.4},{x:-2.9,z:2.4}], 0.55, 1);
-      if(sup){
-        sup.waitBase = 4.2;
-        try{
-          // بدلة المشرف أغمق من باقي الموظفين
-          sup.root.traverse(o=>{ if(o.isMesh && o.material && o.material.color) o.material.color.multiply(new THREE.Color(0.55,0.6,0.82)); });
-          const board = new THREE.Mesh(new THREE.BoxGeometry(.28,.36,.02),
-            new THREE.MeshStandardMaterial({ color:0xd8c48e, roughness:.85 }));
-          board.position.set(.05, 1.02, .27); board.rotation.x = -.45; board.rotation.z = .12;
-          sup.root.add(board);
-          const clip = new THREE.Mesh(new THREE.BoxGeometry(.06,.05,.03),
-            new THREE.MeshStandardMaterial({ color:0x222222, roughness:.5, metalness:.6 }));
-          clip.position.set(.05, 1.22, .26); clip.rotation.x = -.45;
-          sup.root.add(clip);
-          sup.root.userData.sup = true;
-        }catch(e){}
-        this.supervisor = sup;
-      }
       report.ok.push('npcs');
     }catch(e){ report.failed.push('npcs'); }
 
