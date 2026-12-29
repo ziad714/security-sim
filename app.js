@@ -1641,6 +1641,7 @@ function renderComputer(app){
 }
 
 function dragWindow(){
+  if(window.innerWidth < 520) return;   // OS1: على الموبايل الشباك بعرض الشاشة — السحب ملوش لازمة
   const win = $('.os-window'), bar = $('.win-bar');
   if(!win || !bar) return;
   let sx=0, sy=0, ox=0, oy=0, on=false;
@@ -1660,7 +1661,7 @@ function dragWindow(){
 function tableHTML(headers, rows, empty){
   if(!rows.length) return `<div class="tiny muted" style="padding:.6rem;text-align:center">${empty||'مفيش بيانات'}</div>`;
   return `<table class="grid"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    <tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${esc(headers[i]||'')}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 function pagerHTML(total, per){
   const pages = Math.max(1, Math.ceil(total/per));
@@ -1674,7 +1675,7 @@ function osBody(app){
   const q = S.cur, c = company();
   if(!q) return '<div class="tiny muted">مفيش وردية شغالة</div>';
   const D = q.data || {appts:[],emps:[],watch:[],permits:[]};
-  const per = 6, p = OS.page;
+  const per = (window.innerWidth < 520 ? 4 : 6), p = OS.page;
   switch(app){
     case 'dashboard': {
       const acc = q.stats.correct + q.stats.wrong + q.stats.partial;
