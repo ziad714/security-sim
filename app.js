@@ -462,7 +462,11 @@ function renderJobs(){
   }).join('');
   body.innerHTML = `
     <div class="tiny muted" style="margin-bottom:.4rem">اختار وظيفة تناسب رتبتك. الرتبة الحالية: ${RANKS[p.rank].n}</div>
-    <div class="list" style="flex:1;min-height:0;gap:.4rem">${items}</div>
+    ${S.market.length ? `<div class="list" style="flex:1;min-height:0;gap:.4rem">${items}</div>`
+      : `<div class="empty-note">
+           <b>${p.company ? 'انت متعيّن خلاص' : 'مفيش وظايف معروضة دلوقتي'}</b>
+           <span>${p.company ? `شغّال في ${COMPANIES.find(c=>c.id===p.company).name} — كمّل ورديات عشان تترقى وتفتح وظايف أعلى.` : 'جرّب تدوس «وظائف تانية» تحت عشان تشوف شركات غير دي.'}</span>
+         </div>`}
     <button class="btn ghost sm" id="refresh-market" style="margin-top:.4rem">🔄 وظائف تانية</button>`;
   $$('[data-apply]', body).forEach(b => b.onclick = () => {
     const m = S.market[+b.dataset.apply];
@@ -2046,6 +2050,9 @@ function renderCareer(){
         <div class="progress" style="height:.35rem"><i style="width:${Math.max(2,Math.min(100,prog))}%"></i></div>
         <div class="tiny muted" style="line-height:1.4">${nx ? `فاضل <b>${Math.max(0, nx.xp - p.xp)}</b> خبرة على رتبة <b>${nx.n}</b> — الراتب هيبقى <b>${comp?money(salNext):'—'}</b>` : 'وصلت أعلى رتبة في السلسلة.'}</div>
       </div>
+    </div>
+    <div class="ladder">
+      ${RANKS.map((r,i)=>`<div class="rung ${i===p.rank?'cur':(i<p.rank?'past':'')}"><b>${r.n}</b><span>${r.xp?r.xp+' خبرة':'البداية'}</span></div>`).join('')}
     </div>
     <div class="tiny muted" style="margin:.3rem 0 .15rem">آخر الأحداث</div>
     <div class="list" style="flex:1;min-height:0;gap:.2rem;overflow:hidden">
