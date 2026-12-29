@@ -573,3 +573,11 @@ table.grid td{padding:.28rem .3rem;border-bottom:1px solid rgba(255,255,255,.05)
   .rv-comment{ font-size:.85rem; }
   #rev-next{ min-height:46px; font-size:.95rem; margin-top:auto; }
 }
+
+/* ===== UI3: الخط الأساسي في الوضع الطولي كان بينزل لـ11px فكل حاجة صغيرة ===== */
+@media (max-aspect-ratio: 1/1){
+  html{ font-size:clamp(14px, 4vw, 16px); }
+  .desk-actions .btn{ font-size:.62rem; min-height:36px; }
+  .dialogue{ font-size:.7rem; }
+  .visitor .bubble{ font-size:.66rem; }
+}
