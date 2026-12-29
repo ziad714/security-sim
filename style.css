@@ -298,17 +298,30 @@ table.grid td{padding:.28rem .3rem;border-bottom:1px solid rgba(255,255,255,.05)
 .toast.info{border-color:rgba(96,165,250,.6);color:#93c5fd}
 @keyframes toastIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 
-/* ID card */
-.idcard{width:100%;max-width:22rem;aspect-ratio:1.58/1;border-radius:.7rem;position:relative;overflow:hidden;
-  background:linear-gradient(140deg,#1c3b5a,#0e2136);border:1px solid rgba(150,200,255,.35);box-shadow:0 1rem 2rem rgba(0,0,0,.6);padding:.7rem;display:flex;flex-direction:column;gap:.25rem}
-.idcard .id-h{font-size:.6rem;color:#9fd0ff;letter-spacing:.05em}
-.idcard .id-n{font-size:1.05rem;font-weight:800}
-.idcard .id-row{display:flex;justify-content:space-between;font-size:.62rem;color:#cfe0f2}
-.idcard .id-photo{position:absolute;left:.7rem;top:2.2rem;width:26%;aspect-ratio:3/4;background:linear-gradient(180deg,#2b3f56,#16263a);border-radius:.3rem;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
-.idcard .id-photo .ph-head{width:52%;aspect-ratio:1;border-radius:50%;background:#c99a6e;margin-bottom:34%}
-.idcard .id-photo .ph-body{position:absolute;bottom:0;width:80%;height:36%;background:#3b5570;border-radius:.3rem .3rem 0 0}
-.idcard .id-strip{position:absolute;left:0;right:0;bottom:0;height:.5rem;background:repeating-linear-gradient(90deg,#f5b942 0 3px,#0e2136 3px 6px)}
-.idcard .id-badge{position:absolute;left:.6rem;bottom:.9rem;font-size:.5rem;color:#9fd0ff}
+/* ID card — UI6: البيانات كلها ظاهرة (تاريخ الانتهاء كان مستخبي تحت الصورة) والشارة بتقول سارية/منتهية */
+.idcard{width:100%;max-width:22rem;border-radius:.7rem;position:relative;overflow:hidden;
+  background:linear-gradient(140deg,#1c3b5a,#0e2136);border:1px solid rgba(150,200,255,.35);box-shadow:0 1rem 2rem rgba(0,0,0,.6);
+  padding:.65rem .7rem 1rem;display:flex;flex-direction:column;gap:.4rem}
+.idcard.expired{border-color:rgba(248,113,113,.55)}
+.idcard .id-top{display:flex;justify-content:space-between;align-items:center;gap:.5rem;min-width:0}
+.idcard .id-h{font-size:.56rem;color:#9fd0ff;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.idcard .id-main{display:grid;grid-template-columns:1fr 23%;gap:.6rem;align-items:start}
+.idcard .id-photo{position:relative;width:100%;aspect-ratio:3/4;background:linear-gradient(180deg,#2b3f56,#16263a);border-radius:.3rem;overflow:hidden;border:1px solid rgba(150,200,255,.18)}
+.idcard .id-photo .ph-head{position:absolute;top:11%;left:24%;width:52%;aspect-ratio:1;border-radius:50%;background:#c99a6e}
+.idcard .id-photo.f .ph-head{background:#d8ab80;box-shadow:0 0 0 .3em #241a14}
+.idcard .id-photo.m .ph-head{box-shadow:inset 0 .12em 0 #2a1d13}
+.idcard .id-photo .ph-body{position:absolute;bottom:0;left:8%;width:84%;height:38%;background:#3b5570;border-radius:.35rem .35rem 0 0}
+.idcard .id-facts{display:flex;flex-direction:column;gap:.26rem;min-width:0}
+.idcard .id-n{font-size:1.1rem;font-weight:800;line-height:1.15;overflow-wrap:anywhere}
+.idcard .id-row{display:flex;justify-content:space-between;align-items:baseline;gap:.4rem;font-size:.62rem;color:#a9c1d8;border-top:1px solid rgba(150,200,255,.12);padding-top:.2rem}
+.idcard .id-row b{color:#eaf2fa;font-size:.72rem;font-weight:700;unicode-bidi:isolate}
+.idcard .id-row b.bad{color:#fca5a5}
+.idcard .id-row b.ok{color:#6ee7b7}
+.idcard .id-strip{position:absolute;left:0;right:0;bottom:0;height:.42rem;background:repeating-linear-gradient(90deg,#f5b942 0 3px,#0e2136 3px 6px)}
+.idcard .id-foot{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-top:auto;padding-bottom:.15rem}
+.idcard .id-badge{font-size:.56rem;font-weight:800;padding:.1rem .4rem;border-radius:.35rem;letter-spacing:.02em;white-space:nowrap}
+.idcard .id-badge.ok{color:#6ee7b7;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.4)}
+.idcard .id-badge.bad{color:#fca5a5;background:rgba(248,113,113,.16);border:1px solid rgba(248,113,113,.5)}
 
 @media (max-aspect-ratio: 1/1){
   .desk-panel{grid-template-columns:1fr;grid-template-rows:auto auto}
