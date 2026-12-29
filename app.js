@@ -723,9 +723,9 @@ function renderDesk(){
   paintDots();
   paintActions();
 
-  $('#hud-cctv').onclick = () => { stopSpeak(); go('cctv'); };
+  $('#hud-cctv').onclick = () => { openCCTV(); };
   $('#hud-pc').onclick = () => { stopSpeak(); go('computer', 'visitors'); };
-  $('#hud-alert').onclick = () => { stopSpeak(); go('cctv'); };
+  $('#hud-alert').onclick = () => { openCCTV(); };
   refreshAlertBtn();
 
   initWorld(c).then(() => {
@@ -816,6 +816,13 @@ const KEY_LIST = [
   { id:'k5', n:'المكتب الإداري' }
 ];
 function hasKey(id){ return !!(S.keyLog && S.keyLog.out && S.keyLog.out[id]); }
+function openCCTV(){
+  if(!hasKey('k2')){
+    toast('غرفة المراقبة مقفولة — استلم مفتاح غرفة المراقبة من خزانة المفاتيح', 'bad', 2600);
+    return false;
+  }
+  stopSpeak(); go('cctv'); return true;
+}
 function openKeys(){
   if(!S.keyLog) S.keyLog = { out:{}, log:[] };
   const kl = S.keyLog;
@@ -854,13 +861,7 @@ function doInteract(){
   if(!World.ready || !World.ok){ return; }
   const z = World.nearestZone();
   if(!z){ toast('مفيش حاجة قريبة منك', 'info', 1400); return; }
-  if(z.id === 'cam'){
-    if(!hasKey('k2')){
-      toast('باب غرفة المراقبة مقفول — استلم مفتاح غرفة المراقبة من خزانة المفاتيح', 'bad', 2600);
-      return;
-    }
-    stopSpeak(); go('cctv'); return;
-  }
+  if(z.id === 'cam'){ openCCTV(); return; }
   if(z.id === 'keys'){ openKeys(); return; }
   if(z.id === 'gate'){
     if(World._visitorGateCb){
@@ -995,10 +996,7 @@ function paintActions(){
 function act(action){
   const v = DESK.v;
   if(!v || v.resolved) return;
-  if(action === 'cam'){
-    if(!hasKey('k2')){ toast('استلم مفتاح غرفة المراقبة من خزانة المفاتيح الأول', 'bad', 2400); return; }
-    stopSpeak(); go('cctv'); return;
-  }
+  if(action === 'cam'){ openCCTV(); return; }
   if(action === 'needkey'){ toast('المفتاح في خزانة المفاتيح على الحيطة الشمال', 'info', 2400); return; }
   if(['allow','refuse','temp','call','escalate'].includes(action)){ decide(action); return; }
   if(v.asked[action.replace('ask','').toLowerCase()]) { /* ممكن يتسأل تاني */ }
