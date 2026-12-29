@@ -533,3 +533,26 @@ table.grid td{padding:.28rem .3rem;border-bottom:1px solid rgba(255,255,255,.05)
   background:rgba(255,255,255,.04);border:1px solid rgba(120,170,230,.16);border-radius:.55rem;margin-top:.15rem}
 .wait-card .row{display:flex;justify-content:space-between;gap:.3rem}
 .wait-card .tiny.muted{margin-top:auto}
+
+/* ===== UI1: أزرار أوضح وأسهل في النقر على الموبايل (بالبكسل مش rem) ===== */
+.desk-actions .btn{ min-height:34px; padding:.42rem .4rem; font-size:.72rem; }
+.set-row{ min-height:36px; padding:.48rem .55rem; font-size:.72rem; }
+.set-row b{ font-size:.64rem; }
+.btn.sm{ min-height:34px; padding:.45rem .7rem; }
+#reset{ align-self:flex-start; }
+@media (min-aspect-ratio: 1/1){
+  .desk-actions .btn{ min-height:32px; padding:.4rem .3rem; font-size:.64rem; }
+}
+@media (max-aspect-ratio: 1/1){
+  .desk-actions .btn{ min-height:36px; font-size:.72rem; }
+}
+
+/* ===== UI1b: شريط فوق مضبوط في الوضع الطولي — الأرقام مكانش بتتقطع ===== */
+.stat b{ white-space:nowrap; }
+@media (max-aspect-ratio: 1/1){
+  .topbar{ gap:.35rem; padding:.4rem .5rem; }
+  .topbar .tb-sub{ display:none; }
+  .stat{ padding:0 .3rem; }
+  .stat b{ font-size:.82rem; }
+  .stat span{ font-size:.5rem; white-space:nowrap; }
+}
