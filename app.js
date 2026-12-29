@@ -1570,7 +1570,7 @@ function pagerHTML(total, per){
   const pages = Math.max(1, Math.ceil(total/per));
   return `<div class="pager">
     <button class="btn ghost sm" data-pg="-1" ${OS.page<=0?'disabled':''}>‹</button>
-    <span class="tiny muted">${OS.page+1} / ${pages}</span>
+    <span class="tiny muted">صفحة ${OS.page+1} من ${pages}</span>
     <button class="btn ghost sm" data-pg="1" ${OS.page>=pages-1?'disabled':''}>›</button></div>`;
 }
 
