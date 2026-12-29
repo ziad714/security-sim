@@ -1270,13 +1270,24 @@ function losePatience(v){
 function showIdCard(v){
   const expired = v.idExp < '2026-12-28';
   modal(`
-    <div class="idcard">
-      <div class="id-h">بطاقة هوية / ID CARD</div>
-      <div class="id-n">${esc(v.idName)}</div>
-      <div class="id-row"><span>رقم: ${v.idNo}</span><span>${v.gender==='f'?'أنثى':'ذكر'}</span></div>
-      <div class="id-row"><span>السن: ${v.age}</span><span style="color:${expired?'#fca5a5':'#6ee7b7'}">تنتهي: ${v.idExp}</span></div>
-      <div class="id-photo"><div class="ph-body"></div><div class="ph-head"></div></div>
-      <div class="id-badge">بطاقة سارية</div>
+    <div class="idcard${expired?' expired':''}">
+      <div class="id-top">
+        <span class="id-h">بطاقة هوية / ID CARD</span>
+        <span class="id-h">${esc(company().name)}</span>
+      </div>
+      <div class="id-main">
+        <div class="id-facts">
+          <div class="id-n">${esc(v.idName)}</div>
+          <div class="id-row"><span>رقم البطاقة</span><b dir="ltr">${v.idNo}</b></div>
+          <div class="id-row"><span>السن</span><b>${v.age} سنة</b></div>
+          <div class="id-row"><span>تنتهي في</span><b dir="ltr" class="${expired?'bad':'ok'}">${v.idExp}</b></div>
+        </div>
+        <div class="id-photo ${v.gender==='f'?'f':'m'}"><div class="ph-body"></div><div class="ph-head"></div></div>
+      </div>
+      <div class="id-foot">
+        <span class="id-badge ${expired?'bad':'ok'}">${expired?'بطاقة منتهية':'بطاقة سارية'}</span>
+        <span class="id-h">نظام الزوار</span>
+      </div>
       <div class="id-strip"></div>
     </div>
     ${v.idName !== v.name ? '<div class="tiny" style="color:#fbbf24">الاسم على البطاقة مش زي اللي قاله.</div>' : ''}
