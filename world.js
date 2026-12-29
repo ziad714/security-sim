@@ -668,20 +668,34 @@ const World = {
     if(walk) walk.play();
     // IDLEFIX1: الـ idle لازم يشتغل من الأول بوزن صفر، وإلا اللي واقف بيفضل في وضع T
     if(idle){ idle.play(); idle.setEffectiveWeight(0); }
-    const n = { root, mixer, walk, idle, route, i:1, speed, wait:0 };
+    const n = { root, mixer, walk, idle, route, i:1, speed, wait:0, faceT:null };
     this.npcs.push(n);
     return n;
   },
   updateNpcs(dt){
     if(!this.npcs) return;
     for(const n of this.npcs){
-      if(n.wait > 0){ n.wait -= dt; if(n.wait <= 0 && n.walk){ n.walk.setEffectiveWeight(1); if(n.idle) n.idle.setEffectiveWeight(0); } continue; }
+      if(n.wait > 0){
+        n.wait -= dt;
+        // POSTS2: واقف عند مكانه وباصص عليه (المكتب/الرف/الكنبة)
+        if(n.faceT !== null && n.faceT !== undefined){
+          let fa = n.faceT - n.root.rotation.y;
+          while(fa > Math.PI) fa -= Math.PI*2;
+          while(fa < -Math.PI) fa += Math.PI*2;
+          n.root.rotation.y += fa * Math.min(1, dt*3.5);
+        }
+        n.mixer.update(dt);
+        if(n.wait <= 0 && n.walk){ n.walk.setEffectiveWeight(1); if(n.idle) n.idle.setEffectiveWeight(0); n.faceT = null; }
+        continue;
+      }
       const tgt = n.route[n.i];
       const dx = tgt.x - n.root.position.x, dz = tgt.z - n.root.position.z;
       const d = Math.hypot(dx,dz);
       if(d < 0.12){
+        const here = n.route[n.i];
         n.i = (n.i + 1) % n.route.length;
-        n.wait = 1.6 + Math.random()*2.2;
+        n.wait = (here && here.wait) ? here.wait : (1.6 + Math.random()*2.2);
+        n.faceT = (here && here.look) ? Math.atan2(here.look[0] - n.root.position.x, here.look[1] - n.root.position.z) : null;
         if(n.walk) n.walk.setEffectiveWeight(0);
         if(n.idle){ n.idle.reset(); n.idle.setEffectiveWeight(1); }
         continue;
@@ -1116,10 +1130,10 @@ const World = {
     this._pr = null; this._blk = null;
     // موظفين بيتحركوا في المكان
     try{
-      this.spawnNpc([{x:-2.8,z:2.5},{x:-2.8,z:-2.0},{x:-1.3,z:-2.0},{x:-1.3,z:2.5}], 0.85, 2);
-      this.spawnNpc([{x:3.2,z:0.4},{x:3.2,z:-2.2},{x:1.9,z:-0.6},{x:2.6,z:1.4}], 0.75, 3);
-      this.spawnNpc([{x:-2.0,z:2.9},{x:2.9,z:2.9},{x:2.9,z:1.6},{x:-2.0,z:1.6}], 0.8, 0);
-      this.spawnNpc([{x:-1.1,z:2.7},{x:2.7,z:2.7},{x:2.7,z:0.3},{x:-1.1,z:0.3}], 0.7, 1);
+      this.spawnNpc([{x:-2.8,z:2.5},{x:-2.8,z:-2.0},{x:-1.3,z:-2.0},{x:-3.4,z:-1.2,look:[-4.3,-1.2],wait:4.5},{x:-1.3,z:2.5}], 0.85, 2);
+      this.spawnNpc([{x:3.2,z:0.4},{x:3.2,z:-2.2},{x:2.95,z:-2.35,look:[3.7,-2.4],wait:4.5},{x:1.9,z:-0.6},{x:2.6,z:1.4}], 0.75, 3);
+      this.spawnNpc([{x:-2.0,z:2.9},{x:-3.5,z:2.6,look:[-4.35,2.7],wait:4.0},{x:2.9,z:2.9},{x:2.9,z:1.6},{x:-2.0,z:1.6}], 0.8, 0);
+      this.spawnNpc([{x:-1.1,z:2.7},{x:2.7,z:2.7},{x:2.7,z:0.3},{x:1.3,z:-3.4,look:[0.2,-2.8],wait:4.5},{x:-1.1,z:0.3}], 0.7, 1);
       report.ok.push('npcs');
     }catch(e){ report.failed.push('npcs'); }
 
