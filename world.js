@@ -271,8 +271,10 @@ const World = {
       new THREE.MeshStandardMaterial({ color:0x18c07a, emissive:0x18c07a, emissiveIntensity:2 }));
     gateLamp.position.set(8.4, 1.15, 1.7); S.add(gateLamp);
     this.gateLamp = gateLamp;
-    const corrLight = new THREE.PointLight(0xfff0d8, 12, 8, 2);
+    const corrLight = new THREE.PointLight(0xfff0d8, 22, 10, 2);   // CORRLIGHT1: المدخل كان معتّم
     corrLight.position.set(6.6, 2.7, 1.7); S.add(corrLight);
+    const corrLight2 = new THREE.PointLight(0xfff0d8, 14, 7, 2);
+    corrLight2.position.set(5.35, 2.6, 1.7); S.add(corrLight2);
     const corrPanel = new THREE.Mesh(new THREE.BoxGeometry(1.2,.05,.3),
       new THREE.MeshStandardMaterial({ color:0xfff6e0, emissive:0xfff2cf, emissiveIntensity:2 }));
     corrPanel.position.set(6.6, 2.96, 1.7); S.add(corrPanel);
