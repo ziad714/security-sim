@@ -382,7 +382,7 @@ function renderHome(){
             <span class="tag g">${p.rep}</span>
           </div>
           <div class="progress" style="margin-top:.3rem"><i style="width:${clamp(pct,2,100)}%"></i></div>
-          <div class="tiny muted" style="margin-top:.12rem">${p.xp} / ${xpNeed} خبرة${nextRank?' — الجاي: '+nextRank.n:''}</div>
+          <div class="tiny muted" style="margin-top:.12rem">خبرة ${p.xp} من ${xpNeed}${nextRank?' — الجاي: '+nextRank.n:''}</div>
           <div class="menu-stats">
             <div><b>${S.day}</b><span>يوم</span></div>
             <div><b>${p.shifts}</b><span>وردية</span></div>
@@ -523,7 +523,7 @@ function renderInterview(){
   const q = IV.qs[IV.i];
   body.innerHTML = `
     <div class="row" style="margin-bottom:.3rem">
-      <span class="tag">سؤال ${IV.i+1} / ${IV.qs.length}</span>
+      <span class="tag">سؤال ${IV.i+1} من ${IV.qs.length}</span>
       <span class="tag g">نقاطك ${IV.score}</span>
     </div>
     <div class="chat-wrap">
