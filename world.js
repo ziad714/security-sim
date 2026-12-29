@@ -666,6 +666,8 @@ const World = {
     const walk = this.clips && this.clips.walk ? mixer.clipAction(this.clips.walk) : null;
     const idle = this.clips && this.clips.idle ? mixer.clipAction(this.clips.idle) : null;
     if(walk) walk.play();
+    // IDLEFIX1: الـ idle لازم يشتغل من الأول بوزن صفر، وإلا اللي واقف بيفضل في وضع T
+    if(idle){ idle.play(); idle.setEffectiveWeight(0); }
     const n = { root, mixer, walk, idle, route, i:1, speed, wait:0 };
     this.npcs.push(n);
     return n;
