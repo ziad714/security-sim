@@ -775,6 +775,7 @@ function renderDesk(){
       <button class="btn ghost sm" id="hud-alert" style="display:none">🚨 تنبيه</button>
       <button class="btn ghost sm" id="hud-cctv">📷</button>
       <button class="btn ghost sm" id="hud-pc">🖥️</button>
+      <button class="btn ghost sm" id="hud-map">🗺️</button>
     </div>
     <div class="scene" id="scene-wrap">
       <div class="zone-hint" id="zone-hint"></div>
@@ -798,6 +799,7 @@ function renderDesk(){
   $('#hud-cctv').onclick = () => { openCCTV(); };
   $('#hud-pc').onclick = () => { stopSpeak(); go('computer', 'visitors'); };
   $('#hud-alert').onclick = () => { openCCTV(); };
+  $('#hud-map').onclick = () => { stopSpeak(); go('computer', 'map'); };
   refreshAlertBtn();
 
   initWorld(c).then(() => {
@@ -1363,6 +1365,84 @@ function handleCam(action){
 }
 
 /* ================= COMPUTER (نظام الأمن) ================= */
+
+/* ---------- خريطة المبنى ---------- */
+let MAP_T = null;
+const ZSHORT = { desk:'المكتب', gate:'البوابة', cam:'المراقبة', keys:'المفاتيح', patrol:'الدورية' };
+function stopMap(){ if(MAP_T){ clearInterval(MAP_T); MAP_T = null; } }
+function startMap(){
+  stopMap();
+  const cv = document.querySelector('#map-cv');
+  if(!cv) return;
+  const tick = () => {
+    const scr = document.getElementById('scr-computer');
+    if(!cv.isConnected || !scr || !scr.classList.contains('active')){ stopMap(); return; }
+    drawMap(cv);
+  };
+  tick();
+  MAP_T = setInterval(tick, 250);
+}
+function drawMap(cv){
+  const g = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  g.clearRect(0,0,W,H);
+  const X0 = -5.4, X1 = 8.6, Z0 = -5.3, Z1 = 5.3;
+  const pad = 14;
+  const s = Math.min((W-pad*2)/(X1-X0), (H-pad*2)/(Z1-Z0));
+  const ox = (W - (X1-X0)*s)/2, oy = (H - (Z1-Z0)*s)/2;
+  const px = x => ox + (x - X0)*s;
+  const pz = z => oy + (z - Z0)*s;
+  g.fillStyle = '#0a1119'; g.fillRect(0,0,W,H);
+  g.strokeStyle = 'rgba(80,120,160,.12)'; g.lineWidth = 1;
+  for(let x=Math.ceil(X0); x<=X1; x++){ g.beginPath(); g.moveTo(px(x),pz(Z0)); g.lineTo(px(x),pz(Z1)); g.stroke(); }
+  for(let z=Math.ceil(Z0); z<=Z1; z++){ g.beginPath(); g.moveTo(px(X0),pz(z)); g.lineTo(px(X1),pz(z)); g.stroke(); }
+  g.fillStyle = '#16222f';
+  g.fillRect(px(4.7), pz(0.6), (8.3-4.7)*s, (2.8-0.6)*s);
+  g.fillStyle = '#132030';
+  g.fillRect(px(-5), pz(-5), 10*s, 10*s);
+  g.strokeStyle = '#33506b'; g.lineWidth = 2;
+  g.strokeRect(px(-5), pz(-5), 10*s, 10*s);
+  g.strokeRect(px(4.7), pz(0.6), (8.3-4.7)*s, (2.8-0.6)*s);
+  g.strokeStyle = '#4b7ba6'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(px(4.7), pz(0.95)); g.lineTo(px(4.7), pz(2.45)); g.stroke();
+  const furn = [[-0.9,-2.95,1.8,0.6],[1.2,-3.5,0.9,0.9],[-4.6,-2.1,0.6,1.9],[-4.6,1.6,0.6,1.4],[3.3,-2.6,0.6,1.0]];
+  g.fillStyle = 'rgba(120,160,200,.16)';
+  furn.forEach(([x,z,w,d]) => g.fillRect(px(x), pz(z), w*s, d*s));
+  const zones = (World.zones ? World.zones() : []);
+  const here = (World.nearestZone ? World.nearestZone() : null);
+  zones.forEach(z => {
+    const on = here && here.id === z.id;
+    g.beginPath(); g.arc(px(z.x), pz(z.z), z.r*s, 0, Math.PI*2);
+    g.fillStyle = on ? 'rgba(52,211,153,.18)' : 'rgba(56,189,248,.08)'; g.fill();
+    g.strokeStyle = on ? 'rgba(52,211,153,.85)' : 'rgba(56,189,248,.5)';
+    g.lineWidth = on ? 2.4 : 1.5; g.setLineDash([4,4]); g.stroke(); g.setLineDash([]);
+    g.fillStyle = on ? '#a7f3d0' : '#7dd3fc'; g.font = 'bold 15px sans-serif'; g.textAlign = 'center';
+    const ly = Math.max(14, Math.min(H-6, pz(z.z) - z.r*s - 7));
+    g.fillText(ZSHORT[z.id] || z.label, Math.max(30, Math.min(W-30, px(z.x))), ly);
+  });
+  (World.npcs||[]).forEach(n => {
+    if(!n.root || n.root.visible === false) return;
+    g.beginPath(); g.arc(px(n.root.position.x), pz(n.root.position.z), 6, 0, Math.PI*2);
+    g.fillStyle = '#60a5fa'; g.fill();
+  });
+  try{
+    if(World.visitor && World.visitor.visible){
+      g.beginPath(); g.arc(px(World.visitor.position.x), pz(World.visitor.position.z), 6.5, 0, Math.PI*2);
+      g.fillStyle = '#fbbf24'; g.fill();
+    }
+  }catch(e){}
+  if(World.guard){
+    const gx = px(World.guard.position.x), gz = pz(World.guard.position.z), ry = World.guard.rotation.y;
+    g.save(); g.translate(gx, gz); g.rotate(-ry);
+    g.beginPath(); g.moveTo(0, -9); g.lineTo(6.5, 7); g.lineTo(0, 3.5); g.lineTo(-6.5, 7); g.closePath();
+    g.fillStyle = '#34d399'; g.fill();
+    g.strokeStyle = '#0b1a14'; g.lineWidth = 1.5; g.stroke();
+    g.restore();
+    g.fillStyle = '#a7f3d0'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center';
+    g.fillText('أنت', gx, Math.min(H-4, gz + 22));
+  }
+}
+
 const OS_APPS = [
   { id:'dashboard', name:'لوحة الأمن', icon:'📊' },
   { id:'visitors',  name:'الزوار',     icon:'👥' },
@@ -1377,6 +1457,7 @@ const OS_APPS = [
   { id:'stats',     name:'إحصائيات',   icon:'📈' },
   { id:'messages',  name:'رسائل داخلية', icon:'✉️' },
   { id:'approvals', name:'موافقات',    icon:'✅' },
+  { id:'map',       name:'خريطة المبنى', icon:'🗺️' },
   { id:'archive',   name:'الأرشيف',    icon:'🗄️' }
 ];
 let OS = { app:'dashboard', page:0, search:'', drill:false };
@@ -1407,6 +1488,7 @@ function renderComputer(app){
   $('#os-close').onclick = () => go('desk');
   bindOs();
   dragWindow();
+  if(OS.app === 'map') startMap();
 }
 
 function dragWindow(){
@@ -1530,6 +1612,17 @@ function osBody(app){
             <div class="msg-b"><b>${esc(a.what)}</b><br><span class="tiny">${esc(a.detail)}</span></div>
             ${a.state==='pending'?`<div class="row" style="gap:.3rem"><button class="btn green sm" data-appr="${a.id}:approve">✅ موافقة</button><button class="btn red sm" data-appr="${a.id}:reject">⛔ رفض</button></div>`:''}
           </div>`).join('') || '<div class="tiny muted">مفيش طلبات</div>'}`;
+    }
+    case 'map': {
+      const zs = (World.zones ? World.zones() : []).map(z=>z.label).join(' • ');
+      return `<div class="map-wrap"><canvas id="map-cv" width="660" height="380"></canvas></div>
+        <div class="map-legend">
+          <span><i class="dot you"></i> الحارس</span>
+          <span><i class="dot npc"></i> موظفين</span>
+          <span><i class="dot vis"></i> زائر</span>
+          <span><i class="dot zone"></i> نقطة تفاعل</span>
+        </div>
+        <div class="tiny muted">${esc(zs)}</div>`;
     }
     case 'archive': {
       const rows = (S.history||[]).slice().reverse().map(h => [h.d||'-', h.t||'']);
