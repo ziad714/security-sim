@@ -679,7 +679,7 @@ const World = {
       const d = Math.hypot(dx,dz);
       if(d < 0.12){
         n.i = (n.i + 1) % n.route.length;
-        n.wait = 1.6 + Math.random()*2.2;
+        n.wait = (n.waitBase || 1.6) + Math.random()*2.2;
         if(n.walk) n.walk.setEffectiveWeight(0);
         if(n.idle){ n.idle.reset(); n.idle.setEffectiveWeight(1); }
         continue;
@@ -1113,6 +1113,23 @@ const World = {
       this.spawnNpc([{x:3.2,z:0.4},{x:3.2,z:-2.2},{x:1.9,z:-0.6},{x:2.6,z:1.4}], 0.75, 3);
       this.spawnNpc([{x:-2.0,z:2.9},{x:2.9,z:2.9},{x:2.9,z:1.6},{x:-2.0,z:1.6}], 0.8, 0);
       this.spawnNpc([{x:-1.1,z:2.7},{x:2.7,z:2.7},{x:2.7,z:0.3},{x:-1.1,z:0.3}], 0.7, 1);
+      // المشرف: بيلف على الأوضة على مهله وبيمسك كليب بورد  SUPV1
+      const sup = this.spawnNpc([{x:-2.9,z:-1.9},{x:2.4,z:-1.9},{x:2.4,z:2.4},{x:-2.9,z:2.4}], 0.55, 1);
+      if(sup){
+        sup.waitBase = 4.2;
+        try{
+          const board = new THREE.Mesh(new THREE.BoxGeometry(.24,.32,.02),
+            new THREE.MeshStandardMaterial({ color:0xcaa96a, roughness:.85 }));
+          board.position.set(.17, 1.02, .16); board.rotation.x = -.55; board.rotation.z = .18;
+          sup.root.add(board);
+          const clip = new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.03),
+            new THREE.MeshStandardMaterial({ color:0x2b2b2b, roughness:.5, metalness:.6 }));
+          clip.position.set(.17, 1.2, .155); clip.rotation.x = -.55;
+          sup.root.add(clip);
+          sup.root.userData.sup = true;
+        }catch(e){}
+        this.supervisor = sup;
+      }
       report.ok.push('npcs');
     }catch(e){ report.failed.push('npcs'); }
 
