@@ -27,7 +27,7 @@ function freshState(){
     logs:{ entries:[], exits:[], incidents:[] },
     history:[],
     keyLog:{ out:{}, log:[] },
-    settings:{ voice:true, tts:true, sound:true },
+    settings:{ voice:true, tts:true, sound:true, vol:0.75 },
     seen:false
   };
 }
@@ -43,21 +43,93 @@ function load(){
   }catch(e){ return null; }
 }
 
-/* ---------- sound ---------- */
-let AC = null;
-function beep(freq=520, dur=0.09, type='sine', vol=0.06){
-  if(!S || S.settings.mute || !S.settings.sound) return;
+/* ---------- sound engine ---------- */
+let AC = null, MASTER = null, AMB = null, NOISE = null;
+function volLevel(){
+  const s = (S && S.settings) || {};
+  if(s.mute) return 0;
+  const v = (s.vol === undefined ? 0.75 : s.vol);
+  return Math.max(0, Math.min(1, v));
+}
+function sfxOn(){ return !!(S && S.settings && !S.settings.mute && S.settings.sound !== false); }
+function ac(){
+  if(!AC){
+    try{
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      MASTER = AC.createGain();
+      MASTER.gain.value = volLevel();
+      MASTER.connect(AC.destination);
+    }catch(e){ AC = null; return null; }
+  }
+  if(AC.state === 'suspended'){ try{ AC.resume(); }catch(e){} }
+  return AC;
+}
+function setVolume(){ if(MASTER) MASTER.gain.value = volLevel(); }
+function noiseBuf(a){
+  if(!NOISE){
+    const n = Math.floor(a.sampleRate * 1.2);
+    NOISE = a.createBuffer(1, n, a.sampleRate);
+    const d = NOISE.getChannelData(0);
+    for(let i=0;i<n;i++) d[i] = Math.random()*2 - 1;
+  }
+  return NOISE;
+}
+function tone(freq, dur, type='sine', vol=0.06, slideTo){
+  const a = ac(); if(!a || !sfxOn()) return;
   try{
-    AC = AC || new (window.AudioContext||window.webkitAudioContext)();
-    const o = AC.createOscillator(), g = AC.createGain();
-    o.type = type; o.frequency.value = freq;
-    g.gain.value = vol;
-    o.connect(g); g.connect(AC.destination);
-    o.start(); o.stop(AC.currentTime + dur);
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, a.currentTime);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), a.currentTime + dur);
+    g.gain.setValueAtTime(0.0001, a.currentTime);
+    g.gain.exponentialRampToValueAtTime(vol, a.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
+    o.connect(g); g.connect(MASTER);
+    o.start(); o.stop(a.currentTime + dur + 0.03);
+    window.__sfx = (window.__sfx||0) + 1;
   }catch(e){}
 }
-const sndGood = () => { beep(660,.08); setTimeout(()=>beep(880,.1),80); };
-const sndBad  = () => { beep(220,.12,'square'); setTimeout(()=>beep(160,.14,'square'),100); };
+function burst(dur=0.08, cutoff=1200, vol=0.12){
+  const a = ac(); if(!a || !sfxOn()) return;
+  try{
+    const src = a.createBufferSource(); src.buffer = noiseBuf(a);
+    const f = a.createBiquadFilter(); f.type='lowpass'; f.frequency.value=cutoff;
+    const g = a.createGain();
+    g.gain.setValueAtTime(vol, a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
+    src.connect(f); f.connect(g); g.connect(MASTER);
+    src.start(); src.stop(a.currentTime + dur + 0.03);
+    window.__sfx = (window.__sfx||0) + 1;
+  }catch(e){}
+}
+function beep(freq=520, dur=0.09, type='sine', vol=0.06){ tone(freq, dur, type, vol); }
+const sndGood = () => { tone(660,.08); setTimeout(()=>tone(880,.1),80); };
+const sndBad  = () => { tone(220,.12,'square'); setTimeout(()=>tone(160,.14,'square'),100); };
+const sndStep   = () => burst(0.07, 700, 0.09);
+const sndClick  = () => tone(1250,.03,'square',0.03);
+const sndKey    = () => { tone(2100,.05,'triangle',0.05); setTimeout(()=>tone(2900,.06,'triangle',0.04),45); };
+const sndDoor   = () => { tone(120,.2,'sine',0.09,70); burst(.18, 520, .07); };
+const sndAlert  = () => { tone(880,.1,'square',.05); setTimeout(()=>tone(660,.14,'square',.05),110); };
+const sndPatrol = () => { tone(980,.06,'triangle',.05); setTimeout(()=>tone(1240,.08,'triangle',.05),70); };
+const sndRadio  = () => { burst(.05, 2400, .07); setTimeout(()=>tone(1400,.04,'square',.03),60); };
+window.sfxStep = sndStep;
+function startAmb(){
+  const a = ac(); if(!a || AMB) return;
+  try{
+    const src = a.createBufferSource(); src.buffer = noiseBuf(a); src.loop = true;
+    const f = a.createBiquadFilter(); f.type='lowpass'; f.frequency.value=240; f.Q.value=.6;
+    const g = a.createGain(); g.gain.value = 0.05;
+    src.connect(f); f.connect(g); g.connect(MASTER);
+    src.start();
+    const hum = a.createOscillator(); hum.type='sine'; hum.frequency.value=57;
+    const hg = a.createGain(); hg.gain.value = 0.016;
+    hum.connect(hg); hg.connect(MASTER); hum.start();
+    AMB = { src, g, hum };
+  }catch(e){}
+}
+function stopAmb(){ try{ if(AMB){ AMB.src.stop(); AMB.hum.stop(); AMB = null; } }catch(e){} }
+function setAmb(on){ if(on) startAmb(); else stopAmb(); }
+window.sfxState = () => ({ ctx: !!AC, state: AC ? AC.state : 'none', vol: volLevel(), amb: !!AMB, count: window.__sfx||0, sfx: sfxOn() });
 
 /* ---------- speech ---------- */
 let AR_VOICE = null;
@@ -824,6 +896,7 @@ function doPatrol(){
   S.logs.patrols.push({ d:S.day, t, who:S.player.name || 'الحارس', what:'دورية' });
   q.clock += 5;
   const cl = $('#hud-clock'); if(cl) cl.textContent = fmtClock(q.clock);
+  sndPatrol();
   toast('سجلت دورية الساعة ' + t + ' — دوريات النهاردة: ' + q.stats.patrol, 'good', 1800);
   save();
 }
@@ -862,8 +935,8 @@ function openKeys(){
     b.onclick = () => {
       const k = KEY_LIST.find(x => x.id === b.dataset.key);
       const who = S.player.name || 'الحارس';
-      if(kl.out[k.id]){ delete kl.out[k.id]; kl.log.push({ t:now(), who, act:'رجّع', key:k.n }); toast('رجّعت مفتاح ' + k.n, 'good', 1500); }
-      else { kl.out[k.id] = { n:who, t:now() }; kl.log.push({ t:now(), who, act:'استلم', key:k.n }); toast('استلمت مفتاح ' + k.n, 'info', 1500); }
+      if(kl.out[k.id]){ delete kl.out[k.id]; kl.log.push({ t:now(), who, act:'رجّع', key:k.n }); toast('رجّعت مفتاح ' + k.n, 'good', 1500); sndKey(); }
+      else { kl.out[k.id] = { n:who, t:now() }; kl.log.push({ t:now(), who, act:'استلم', key:k.n }); toast('استلمت مفتاح ' + k.n, 'info', 1500); sndKey(); }
       save(); openKeys();
     };
   });
@@ -879,11 +952,12 @@ function doInteract(){
   if(z.id === 'gate'){
     if(World._visitorGateCb){
       const cb = World._visitorGateCb; World._visitorGateCb = null;
-      cb(); toast('استقبلت الزائر عند البوابة', 'good', 1600);
+      cb(); sndDoor(); toast('استقبلت الزائر عند البوابة', 'good', 1600);
     } else toast('مفيش زائر على البوابة دلوقتي', 'info', 1600);
     return;
   }
   if(z.id === 'desk'){
+    sndClick();
     const box = $('#desk-actions');
     if(box){ box.classList.remove('locked'); }
     toast('انت على المكتب — الأزرار شغالة', 'good', 1500);
@@ -904,6 +978,7 @@ async function initWorld(c){
       World.resize(GL_CANVAS);
     }
     DESK.ready = true;
+    setAmb(!(S.settings && S.settings.mute) && !(S.settings && S.settings.sound === false));
   }catch(e){
     console.warn('3D failed', e);
     DESK.ready = false;
@@ -1543,6 +1618,7 @@ function endShift(){
   const q = S.cur;
   if(!q || q.finished) return;
   q.finished = true;
+  setAmb(false);
   const c = company(), p = S.player;
   const acc = q.stats.correct + q.stats.wrong + q.stats.partial;
   const accPct = acc ? Math.round(((q.stats.correct + q.stats.partial*0.5) / acc) * 100) : 0;
@@ -1661,9 +1737,15 @@ function renderSettings(){
         <button class="set-row" data-tog="mute"><span>كتم كل الأصوات</span><b>${st.mute?'مقفول':'مفتوح'}</b></button>
         <button class="set-row" data-tog="tts"><span>صوت الشخصيات</span><b>${st.tts?'مفتوح':'مقفول'}</b></button>
         <button class="set-row" data-tog="sound"><span>مؤثرات و تنبيهات</span><b>${st.sound?'مفتوح':'مقفول'}</b></button>
-        <div class="row" style="gap:.3rem;margin-top:.3rem">
-          <button class="btn ghost sm" id="test-voice">🎙️ جرّب الصوت</button>
-          <button class="btn ghost sm" id="test-mic">🎤 جرّب الميكروفون</button>
+        <div class="row" style="gap:.35rem;align-items:center;margin-top:.25rem">
+          <span class="tiny muted" style="white-space:nowrap">مستوى الصوت</span>
+          <input id="vol" type="range" min="0" max="100" step="5" value="${Math.round((st.vol===undefined?0.75:st.vol)*100)}" style="flex:1;height:1.1rem">
+          <b class="tiny" id="vol-v" style="min-width:2.2rem;text-align:left">${Math.round((st.vol===undefined?0.75:st.vol)*100)}%</b>
+        </div>
+        <div class="row" style="gap:.3rem;margin-top:.25rem">
+          <button class="btn ghost sm" id="test-voice">🎙️ جرّب الكلام</button>
+          <button class="btn ghost sm" id="test-sfx">🔔 جرّب المؤثرات</button>
+          <button class="btn ghost sm" id="test-mic">🎤 الميكروفون</button>
         </div>
       </div>
       <div class="card set-col">
@@ -1677,12 +1759,24 @@ function renderSettings(){
   $$('[data-tog]').forEach(b => b.onclick = () => {
     st[b.dataset.tog] = !st[b.dataset.tog];
     if(b.dataset.tog === 'mute' && st.mute){ stopSpeak(); }
+    setVolume();
+    if(b.dataset.tog === 'mute' || b.dataset.tog === 'sound') setAmb(!st.mute && st.sound !== false && !!S.cur);
     save(); renderSettings();
   });
   $$('[data-lang]').forEach(b => b.onclick = () => {
     st.lang = b.dataset.lang; pickVoice(); save(); renderSettings();
     speak('أهلاً بيك. دي لغة الصوت الجديدة.', 'calm');
   });
+  const volEl = $('#vol');
+  if(volEl){
+    volEl.oninput = () => {
+      st.vol = (+volEl.value)/100;
+      const lab = $('#vol-v'); if(lab) lab.textContent = volEl.value + '%';
+      setVolume(); save();
+    };
+    volEl.onchange = () => { sndClick(); };
+  }
+  $('#test-sfx').onclick = () => { sndClick(); setTimeout(sndKey, 120); setTimeout(sndPatrol, 260); setTimeout(sndDoor, 420); };
   $('#test-voice').onclick = () => speak('أهلاً بيك في مكتب الأمن. ممكن أشوف بطاقة حضرتك؟', 'calm');
   $('#test-mic').onclick = () => startMic(t => toast('سمعت: ' + t, 'info', 3000));
   $('#reset').onclick = () => {
